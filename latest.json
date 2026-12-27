@@ -1,11 +1,11 @@
 {
-  "version": "0.3.38",
-  "notes": "首页添加教程链接棱台钮，明晰顺序图手改后JSON更新规范",
-  "pub_date": "2026-12-08T12:58:03.425Z",
+  "version": "0.3.39",
+  "notes": "活动图分叉合并条按样式设置的长度和厚度绘制，横条不再随分支间距拉长。\n\n图库按文件路径区分原图与副本。同名图新建后直接选中，手改保存时若原文件已被其他窗口修改，会提示重新打开，避免覆盖已有改动。\n\n用例图和类图的节点改成唯一 id 认元素。活动图的泳道改用唯一 id，节点按 id 认泳道，同名泳道不会再互相串门，顺序图不再认 participant。顺序图的参与者、消息、片段、激活条与手画框都带唯一 id，手改区按 id 定位元素，用户新增的元素自动分配 id，已有元素的 id 分配后不再变动\n\n所有图种的标题统一按同一套规则校验：默认最多 40 字，不许出现「、」「，」「,」「.」四个字符；设置页的规则校验里可以用数字改字数上限、用正则表达式改禁用字符\n\n类图的方法参数改为结构化的参数名与参数类型，返回类型字段改为 returnType\n\n移除对象图、包图、组件图、组合结构图、部署图、概要图、状态机图、通信图八种图，连同它们的提示词、手改区、校验规则、样式配置与新建入口",
+  "pub_date": "2026-12-27T15:06:38.046Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSS1lsYVpVY3ViczhBaVBnZ0dFT0g0dVN3OHZZeE05UzQrV1hhQStCdkFBNzA3cHhVbmFFQ1ZYRUNWeFZ5OWQ3ZS92dkxJdE9CUmt3aktWOVBlQzcxRVdRRm1xTmlQQXdzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NzM0NTk2CWZpbGU6Y2F0VU1MXzAuMy4zOF94NjQtc2V0dXAuZXhlClppNGduTll1ZXpKcGZ1cVhpWXBJWkxxZHNkVGhrT2djdDBDOFVJSVhCb1NYempweWJDSlpHWCs0R0xWaG81MTdtM2NmVFJXd204eUJ2NUR0MnV0NUJBPT0K",
-      "url": "https://gitee.com/lxa-LXA/xiaoAgent/releases/download/v0.3.38/catUML_0.3.38_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSS1lsYVpVY3ViczBCdk1sdUhScDFpbW5Md05VOWlvKzdUYXBrMVZvVE5WMFlSb2J3dGJDQ0UrN3Fxdk5WMXA0bDBLeVBMUk4valhyUkVvbUFKR1hUMVF0d0UzQ3R0U2c0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MzgzOTAxCWZpbGU6Y2F0VU1MXzAuMy4zOV94NjQtc2V0dXAuZXhlCkRHRS9HUmFpclJ0dUpteDhJZUcwenZvL01FdWQwTTNxUkR6cWgxRStvb2lpREFPTkw4VFoyNjlVVFgySzN4NndSZ2pKSlF0OUQ5MW52cmZ0Vng0RkRBPT0K",
+      "url": "https://gitee.com/lxa-LXA/catUML/releases/download/v0.3.39/catUML_0.3.39_x64-setup.exe"
     }
   }
 }

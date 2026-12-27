@@ -1,7 +1,7 @@
 {
     "name": "xiao-desktop",
     "private": true,
-    "version": "0.3.38",
+    "version": "0.3.39",
     "type": "module",
     "description": "catUML 的桌面端：Tauri 壳 + React 界面；MCP 引擎内置在壳里（--mcp），不再依赖仓库根的 node 内核",
     "scripts": {
