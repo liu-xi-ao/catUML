@@ -22,9 +22,10 @@ use tauri_plugin_updater::{Update, UpdaterExt};
 
 use crate::shell_log;
 
-/// 更新清单的固定地址。公开的**发行仓**（只有清单与安装包）的 raw 直链，不随版本变——
-/// 它被编译进安装包，改了等于所有旧客户端失联。源码在私有仓，与这里无关
-const MANIFEST: &str = "https://gitee.com/lxa-LXA/xiaoAgent/raw/master/latest.json";
+/// Gitee 更新清单：国内优先走这条
+const MANIFEST_GITEE: &str = "https://gitee.com/lxa-LXA/catUML/raw/master/latest.json";
+/// GitHub 更新清单：国外优先走这条；一条连不上会自动退回另一条
+const MANIFEST_GITHUB: &str = "https://raw.githubusercontent.com/liu-xi-ao/catUML/main/latest.json";
 
 /// 旧版本把待装包落在这里、并登记 RunOnce；现在只用来清掉那些遗留。
 /// `PENDING_EXE` 是旧版留下的文件名，不随展示名改——改了反而清不掉。
@@ -187,11 +188,14 @@ fn settle_available(app: &AppHandle, update: Update) {
 /// @param app 用来读配置并构造 updater
 /// @returns 有新版就是那一份，没有就是 None
 async fn fetch_update(app: &AppHandle) -> Result<Option<Update>, String> {
-    let endpoint = manifest_url()?;
-    shell_log::info(&format!("检查更新：{endpoint}"));
+    let endpoints = manifest_urls()?;
+    shell_log::info(&format!(
+        "检查更新：{}",
+        endpoints.iter().map(|url| url.as_str()).collect::<Vec<_>>().join(" → ")
+    ));
 
     app.updater_builder()
-        .endpoints(vec![endpoint])
+        .endpoints(endpoints)
         .map_err(|e| format!("更新地址不合规：{e}"))?
         .timeout(CHECK_TIMEOUT)
         // 安装器接管前留一行话：那台机器上过后能查到的就只剩日志了
@@ -517,19 +521,49 @@ fn emit(app: &AppHandle, payload: &serde_json::Value) {
     }
 }
 
-/// 清单地址：环境变量可覆盖（本地联调起个 http server 用），末尾补一个时间戳破缓存
+/// 清单地址：按系统语言决定先试哪一家，另一家作为兜底；环境变量可覆盖成本地联调地址
 ///
-/// @returns 可直接用的地址
+/// @returns 可直接用的地址列表
 ///
+/// 中文系统先走 Gitee、其余先走 GitHub；插件按顺序试，第一条连不上会接着试第二条。
 /// Gitee 的 raw 走 CDN，刚发出去的清单可能被旧的响应挡住一会儿——补个每次都不同的
 /// 查询串就绕开了。这几字节的代价换「发完立刻生效」，值。
-fn manifest_url() -> Result<Url, String> {
-    let base = std::env::var("XIAO_UPDATE_URL").unwrap_or_else(|_| MANIFEST.to_string());
+fn manifest_urls() -> Result<Vec<Url>, String> {
+    let bases: Vec<String> = match std::env::var("XIAO_UPDATE_URL") {
+        Ok(base) => vec![base],
+        Err(_) if prefers_gitee() => vec![MANIFEST_GITEE.to_string(), MANIFEST_GITHUB.to_string()],
+        Err(_) => vec![MANIFEST_GITHUB.to_string(), MANIFEST_GITEE.to_string()],
+    };
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_millis());
-    let sep = if base.contains('?') { '&' } else { '?' };
-    Url::parse(&format!("{base}{sep}t={stamp}")).map_err(|e| format!("更新清单地址不对：{e}"))
+    bases
+        .into_iter()
+        .map(|base| {
+            let sep = if base.contains('?') { '&' } else { '?' };
+            Url::parse(&format!("{base}{sep}t={stamp}")).map_err(|e| format!("更新清单地址不对：{e}"))
+        })
+        .collect()
+}
+
+/// @returns 系统界面语言是不是中文
+#[cfg(windows)]
+fn prefers_gitee() -> bool {
+    use windows::Win32::Globalization::GetUserDefaultLocaleName;
+
+    let mut buffer = [0u16; 85];
+    let length = unsafe { GetUserDefaultLocaleName(&mut buffer) };
+    if length <= 1 {
+        return false;
+    }
+    let locale = String::from_utf16_lossy(&buffer[..(length - 1) as usize]);
+    locale.to_ascii_lowercase().starts_with("zh")
+}
+
+/// @returns 非 Windows 平台先试 GitHub
+#[cfg(not(windows))]
+fn prefers_gitee() -> bool {
+    false
 }
 
 /* ---- 下面三个是给前端的命令 ---- */

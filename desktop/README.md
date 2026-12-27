@@ -170,15 +170,16 @@ Rust 拉 latest.json（地址来自 tauri.conf.json 的 plugins.updater.endpoint
 
 ### 仓库怎么分
 
-- **源码仓（私有）**：`catcodeai-uml`，`origin` 指向它；代码、版本提交与标签都在这儿
-- **发行仓（公开）**：`xiaoAgent`，只有 `latest.json` 与各版本的发行版附件；更新器匿名读它
-- 发版脚本按这条分工走：发行版与清单只进发行仓，`git push` 只进源码仓
+- **Gitee**：`lxa-LXA/catUML`（`master` 分支），同时是源码仓与国内发行仓
+- **GitHub**：`liu-xi-ao/catUML`（`main` 分支），同时是源码仓与海外发行仓
+- 两家各有一份 `latest.json` 与各版本的安装包，清单里的下载地址各指自己的发行版
+- 发版时 `latest.json` 与安装包各推一份；更新器读哪一家就下哪一家的包
 
 几处值得记住的设计：
 
-- **端点是常量**：`src-tauri/src/updater.rs` 的 `MANIFEST` 与 `tauri.conf.json` 的
-  `plugins.updater.endpoints` 必须是同一份（发版脚本会断言），因为它被编译进每一个已经装出去的
-  客户端——改了等于旧客户端全体失联。**发行仓的名字同理不能改**，它就在那条地址里
+- **端点是常量**：`src-tauri/src/updater.rs` 的 `MANIFEST_GITEE` / `MANIFEST_GITHUB` 与
+  `tauri.conf.json` 的 `plugins.updater.endpoints` 必须保持一致（发版脚本会断言）。
+  中文系统先查 Gitee、其他系统先查 GitHub，前一条失败会自动试另一条
 - **运行时给端点补 `?t=<unix_ms>`**：Gitee 的 raw 走 CDN，刚发出去的清单可能被旧响应挡住一会儿，
   补一个每次都不同的查询串就绕开了
 - **整条链都在 Rust 里，capabilities 一行没改**：没有给网页授予任何 `updater:*` 权限，
@@ -199,14 +200,14 @@ Rust 拉 latest.json（地址来自 tauri.conf.json 的 plugins.updater.endpoint
   "platforms": {
     "windows-x86_64": {
       "signature": "<安装包 .sig 文件的内容>",
-      "url": "https://gitee.com/lxa-LXA/xiaoAgent/releases/download/v0.1.1/catUML_0.1.1_x64-setup.exe"
+      "url": "https://gitee.com/lxa-LXA/catUML/releases/download/v0.1.1/catUML_0.1.1_x64-setup.exe"
     }
   }
 }
 ```
 
-`signature` 是**文件内容**，不是路径。`url` 指向 Gitee 发行版的附件——匿名可下载（实测 2MB/s+），
-但那个 CDN 忽略 Range，没有断点续传；更新包本来也是一次性下完的，无所谓。
+`signature` 是**文件内容**，不是路径。Gitee 的 `url` 指向 Gitee 发行版附件，GitHub 的清单里
+换成 GitHub 发行版附件地址；更新包本来也是一次性下完的，不需要断点续传。
 `requireSignedVersion`（防止「新版号 + 旧包」的降级攻击）**故意没开**：它要求 `.sig` 的可信注释里
 带着版本号，而 tauri-cli 2.11.4 只写 `timestamp` 与 `file`——实测产物解出来是
 `timestamp:1791288369\tfile:catcodeai-uml_0.1.0_x64-setup.exe`，一个 `version:` 都没有，
@@ -249,21 +250,18 @@ pnpm tauri signer generate -w "$USERPROFILE/.tauri/catcodeai-uml.key" -p <口令
 
 ```bash
 cd desktop
-GITEE_TOKEN=… TAURI_SIGNING_PRIVATE_KEY="$USERPROFILE/.tauri/catcodeai-uml.key" pnpm release 0.1.1
+GITEE_TOKEN=… GITHUB_TOKEN=… TAURI_SIGNING_PRIVATE_KEY="$USERPROFILE/.tauri/catcodeai-uml.key" pnpm release 0.1.1
 ```
 
 一条命令走完：改四处版本号（`package.json` / `tauri.conf.json` / `Cargo.toml` / `Cargo.lock` 里
-`xiao-desktop` 那一条）→ 构建并签名 → 把发行版附件传进**公开发行仓** → 把 `latest.json`
-写进同一个发行仓 → 提交 + 打标签 + 推**私有源码仓**。
+`xiao-desktop` 那一条）→ 构建并签名 → 把安装包分别传到 Gitee 与 GitHub 发行版 → 把两份
+`latest.json` 分别写进两家发行仓 → 提交 + 打标签 + 推送到 Gitee 与 GitHub。
 **根 `package.json` 不动**——那是内核 `catuml@0.2.1`，与桌面端是两条产品线。
-
-两个仓靠 `origin` 与脚本里的 `OWNER/REPO` 分工。改名或换仓之后，**先确认 `origin` 指向私有源码仓**：
-指错的话下一次 `git push` 会把源码推进公开的发行仓。
 
 - `CHANGELOG.md` 里没有 `## [0.1.1]` 那一段就当场停下（逼人写更新说明，这正是要的效果）
 - 找不到 `.sig` 也停下：签名被静默关掉时发出去，所有客户端都会拒掉这一版
 - `--publish-current` 允许版本号与当前相同（第一次发版用）；`--skip-build` 拿上一次的产物接着走
-  （构建崩了重跑）；`--skip-upload` 只走本地那一段、不碰 Gitee（演练用）
+  （构建崩了重跑）；`--skip-upload` 只走本地那一段、不碰 Gitee、GitHub 与服务器（演练用）
 - 发完在装着旧版的那台机器上开一次应用，启动时会弹出更新框，点「立即更新」后下载安装
 
 **开了签名之后，没带密钥的 `pnpm tauri build` 会失败**。本地随便构建一个不带更新器的包用

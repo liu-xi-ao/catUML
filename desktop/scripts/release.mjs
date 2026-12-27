@@ -4,12 +4,13 @@
  *   pnpm release 0.1.1
  *
  * 干的事，按顺序：查密钥卫生 → 改四处版本号 → 清掉上一版打包产物 → 构建并签名 →
- * 写 latest.json 并据此重新打包官网 → 传公开发行仓 → 覆盖部署官网 →
- * 把 latest.json 写进发行仓 → 推源码仓。
+ * 写 latest.json 并据此重新打包官网 → 传 Gitee 与 GitHub 发行版 → 覆盖部署官网 →
+ * 把各自的 latest.json 写进两个发行仓 → 推源码到两个仓库。
  * 任何一步不满足要求都当场中止，不带着半个状态往下走。
  *
  * 环境变量（缺一个就停在第一步）：
  *   GITEE_TOKEN                     Gitee 私人令牌，勾 projects 权限即可
+ *   GITHUB_TOKEN                    GitHub 私人令牌，对 liu-xi-ao/catUML 有 repo 权限
  *   TAURI_SIGNING_PRIVATE_KEY       私钥文件路径（也可以直接放私钥内容）
  *   TAURI_SIGNING_PRIVATE_KEY_PASSWORD  私钥口令；没有密码就不设
  *   XIAO_ALLOW_DIRTY=1              允许带着未提交的改动发版（默认要求干净树）
@@ -21,10 +22,10 @@
  * 开关：--mandatory        重要版本：清单标 mandatory，客户端启动即自动下载，没有「稍后」
  *       --publish-current 允许版本号与当前相同（只给第一次发版用）
  *       --skip-build       拿上一次构建的产物接着走（构建失败后重跑）
- *       --skip-upload      不碰 Gitee 与服务器，只走完本地这一段（演练用，见文末）
+ *       --skip-upload      不碰 Gitee、GitHub 与服务器，只走完本地这一段（演练用，见文末）
  *
- * 更新包与清单是两件事，别混：Gitee 发行版上的 .exe 是给人手动下载的，
- * latest.json 是给**已经装好的应用**读的。两者都得有，缺一个更新就断在半路。
+ * 更新包与清单是两件事，别混：发行版上的 .exe 是给人手动下载的，
+ * latest.json 是给**已经装好的应用**读的。两家各有一份清单，里面的下载地址各指各的仓库。
  */
 
 import { spawnSync } from 'node:child_process';
@@ -45,16 +46,27 @@ const manifestPath = join(root, 'latest.json');
 const siteDir = join(root, 'site');
 const siteDist = join(siteDir, 'dist');
 
-/** 公开发行仓：只放 latest.json 与安装包。**这个名字不能改**——每个已经装出去的
-    客户端都把它的 raw 地址编译进了包里；与 tauri.conf.json 的 endpoint、
-    updater.rs 的 MANIFEST 是同一处 */
-const OWNER = 'lxa-LXA';
-const REPO = 'xiaoAgent';
+/** 两家公开发行仓，各放一份安装包与自己的 latest.json；源地址与 updater.rs 保持一致 */
+const GITEE = {
+    owner: 'lxa-LXA',
+    repo: 'catUML',
+    branch: 'master',
+    api: 'https://gitee.com/api/v5/repos/lxa-LXA/catUML',
+    downloadBase: 'https://gitee.com/lxa-LXA/catUML/releases/download',
+    rawManifest: 'https://gitee.com/lxa-LXA/catUML/raw/master/latest.json',
+};
+const GITHUB = {
+    owner: 'liu-xi-ao',
+    repo: 'catUML',
+    branch: 'main',
+    remote: 'https://github.com/liu-xi-ao/catUML.git',
+    api: 'https://api.github.com/repos/liu-xi-ao/catUML',
+    uploads: 'https://uploads.github.com/repos/liu-xi-ao/catUML/releases',
+    downloadBase: 'https://github.com/liu-xi-ao/catUML/releases/download',
+    rawManifest: 'https://raw.githubusercontent.com/liu-xi-ao/catUML/main/latest.json',
+};
 /** 源码仓名（可选）：设置后发版前核对 origin，避免推错仓 */
 const SOURCE_REPO = process.env.SOURCE_REPO || '';
-const API = `https://gitee.com/api/v5/repos/${OWNER}/${REPO}`;
-const DOWNLOAD_BASE = `https://gitee.com/${OWNER}/${REPO}/releases/download`;
-const RAW_MANIFEST = `https://gitee.com/${OWNER}/${REPO}/raw/master/latest.json`;
 
 /** 带更新器的产物：Windows x64 的 NSIS 安装包。清单里认的就是这个键 */
 const PLATFORM = 'windows-x86_64';
@@ -191,8 +203,8 @@ if (!notes) bail(`CHANGELOG.md 里没有 ## [${version}] 那一段。先写更�
    而版本号已经改了，事后很难看出是漏跑 brand:sync */
 run(process.execPath, [join(root, 'desktop', 'scripts', 'sync-brand.mjs'), '--check'], { cwd: root });
 
-const token = process.env.GITEE_TOKEN;
-if (!token && !skipUpload) bail('没设 GITEE_TOKEN（Gitee → 设置 → 私人令牌，勾 projects）');
+if (!process.env.GITEE_TOKEN && !skipUpload) bail('没设 GITEE_TOKEN（Gitee → 设置 → 私人令牌，勾 projects）');
+if (!process.env.GITHUB_TOKEN && !skipUpload) bail('没设 GITHUB_TOKEN（GitHub → Settings → Developer settings → Personal access tokens，勾 repo）');
 
 /* 私钥卫生。三条一起看：**在仓库外**最要紧——进了仓库就有可能被提交出去，
    而这个仓库曾经把真 key 提交进历史过（见 .gitignore 那条注释） */
@@ -238,7 +250,9 @@ const conf = JSON.parse(readFileSync(confPath, 'utf8'));
 const updaterConf = conf.plugins?.updater;
 if (conf.bundle?.createUpdaterArtifacts !== true) bail('tauri.conf.json 里 bundle.createUpdaterArtifacts 不是 true——构建不会出 .sig');
 if (!updaterConf?.pubkey) bail('tauri.conf.json 里没有 plugins.updater.pubkey');
-if (updaterConf.endpoints?.[0] !== RAW_MANIFEST) bail(`tauri.conf.json 的 endpoint 是 ${updaterConf.endpoints?.[0]}，\n  这份脚本发的清单在 ${RAW_MANIFEST}——两处必须是同一份`);
+const endpoints = updaterConf.endpoints ?? [];
+if (!endpoints.includes(GITEE.rawManifest) || !endpoints.includes(GITHUB.rawManifest))
+    bail(`tauri.conf.json 的 endpoints 必须同时包含 ${GITEE.rawManifest} 与 ${GITHUB.rawManifest}`);
 /* 本地联调那个逃生口绝不能在发版时开着：它放行 http 端点，等于允许别人拿明文换掉你的更新包 */
 if (updaterConf.dangerousInsecureTransportProtocol) bail('tauri.conf.json 里开着 dangerousInsecureTransportProtocol（本地联调用的），发版前删掉');
 
@@ -339,19 +353,31 @@ if (!existsSync(artifactPath)) bail(`只有签名没有产物：${artifactPath} 
 const signature = readFileSync(join(nsisDir, sigName), 'utf8').trim();
 console.log(`▸ 产物 ${artifactName}（${(readFileSync(artifactPath).length / 1048576).toFixed(1)} MB），签名已就位`);
 
-/* ---- 4. 清单：装好的应用读的就是它 ---- */
+/* ---- 4. 两份清单：每家发行仓的下载地址各指各的 ---- */
 
-const releaseUrl = `${DOWNLOAD_BASE}/v${version}/${encodeURIComponent(artifactName)}`;
-/* mandatory 只在这次带 --mandatory 时写：普通版本不带这个键，客户端也就照旧等用户点 */
-const manifest = `${JSON.stringify({
-    version,
-    notes,
-    ...(mandatory ? { mandatory: true } : {}),
-    pub_date: new Date().toISOString(),
-    platforms: { [PLATFORM]: { signature, url: releaseUrl } },
-}, null, 2)}\n`;
-writeFileSync(manifestPath, manifest);
-console.log(`▸ 写好 latest.json（本机留一份，线上那份在 ${RAW_MANIFEST}）${mandatory ? '；重要版本，客户端启动即自动下载' : ''}`);
+const releaseUrl = `${GITEE.downloadBase}/v${version}/${encodeURIComponent(artifactName)}`;
+const githubUrl = `${GITHUB.downloadBase}/v${version}/${encodeURIComponent(artifactName)}`;
+
+/**
+ * @param url 这份清单的安装包下载地址
+ * @returns 清单全文
+ */
+function manifestTextOf(url) {
+    /* mandatory 只在这次带 --mandatory 时写：普通版本不带这个键，客户端也就照旧等用户点 */
+    return `${JSON.stringify({
+        version,
+        notes,
+        ...(mandatory ? { mandatory: true } : {}),
+        pub_date: new Date().toISOString(),
+        platforms: { [PLATFORM]: { signature, url } },
+    }, null, 2)}\n`;
+}
+
+const giteeManifest = manifestTextOf(releaseUrl);
+const githubManifest = manifestTextOf(githubUrl);
+/* 本机这份给官网打包用，指向 Gitee */
+writeFileSync(manifestPath, giteeManifest);
+console.log(`▸ 写好两份 latest.json（Gitee / GitHub）${mandatory ? '；重要版本，客户端启动即自动下载' : ''}`);
 
 /* ---- 4.5 官网：按刚写好的清单重新打包 ----
    打包会重写 site/styles.css（构建产物之一），所以排在提交之前；部署要等附件传完，
@@ -373,40 +399,47 @@ if (!gitText(['rev-parse', '--verify', '--quiet', `refs/tags/${tag}`]).ok) git([
 if (skipUpload) {
     /* 本地这一段照样落定（提交 + 打标签），推与传都留给下一次：
        补上传时重跑同一条命令，那时没有要提交的、标签也在，正好接着往下走 */
-    console.log('▸ --skip-upload：只落在本地，分支、标签与官网都不动');
+    console.log('▸ --skip-upload：只落在本地，分支、标签、发行版与官网都不动');
     console.log(`\n  latest.json 现在指着 ${releaseUrl}，而那一版发行版还没建——`);
     console.log('  已经装好的客户端会去拉它，拉到 404。补上传后再跑一次同一条命令即可');
     process.exit(0);
 }
 
-/* ---- 6. 发行版与附件：全都落在公开的发行仓 ---- */
+/* ---- 6. 发行版与附件：Gitee 与 GitHub 各传一份 ---- */
 
-const release = await ensureRelease();
-const attachment = await upload(release);
-console.log(`▸ 发行版 https://gitee.com/${OWNER}/${REPO}/releases/tag/${tag}`);
-console.log(`▸ 更新包 ${releaseUrl}`);
+const giteeRelease = await ensureGiteeRelease();
+const giteeAttachment = await uploadGitee(giteeRelease);
+const githubRelease = await ensureGithubRelease();
+await uploadGithub(githubRelease);
+console.log(`▸ Gitee 发行版 https://gitee.com/${GITEE.owner}/${GITEE.repo}/releases/tag/${tag}`);
+console.log(`▸ GitHub 发行版 https://github.com/${GITHUB.owner}/${GITHUB.repo}/releases/tag/${tag}`);
 
 /* 清单里的地址是拼出来的，附件真实地址由 Gitee 给。两边对不上就说明拼错了——
    那种错客户端只表现为「下载失败」，不看这一行根本猜不到 */
-if (attachment?.browser_download_url && attachment.browser_download_url !== releaseUrl)
-    console.log(`  ⚠ Gitee 给的下载地址与清单里的不一致：\n    清单 ${releaseUrl}\n    实际 ${attachment.browser_download_url}`);
+if (giteeAttachment?.browser_download_url && giteeAttachment.browser_download_url !== releaseUrl)
+    console.log(`  ⚠ Gitee 给的下载地址与清单里的不一致：\n    清单 ${releaseUrl}\n    实际 ${giteeAttachment.browser_download_url}`);
 
 /* ---- 6.6 官网：把 4.5 打包好的那份覆盖到 web 根 ----
    排在这里是因为按钮指的那一版得已经能下载；再早一步，用户点下去就是 404 */
 deploySite();
 
-/* ---- 7. 清单写进发行仓：**必须排在附件与官网之后** ---- */
-
-await publishManifest(manifest);
-await verifyManifest(version);
-
-/* ---- 8. 推源码仓 ---- */
+/* ---- 7. 推源码到两个仓库：清单必须排在推源码之后，
+   否则 GitHub 上那份会被源码里的 Gitee 清单覆盖 ---- */
 
 /* 标签与分支分开发：`push --tags` 会把本地所有旧标签一起推上去。
-   这里推的是源码仓；发行仓那边的标签由建发行版时自动落 */
+   GitHub 默认分支是 main，Gitee 是 master */
 git(['push', 'origin', 'master']);
 git(['push', 'origin', tag]);
-console.log(`▸ 已推送源码仓 master 与 ${tag}`);
+git(['push', GITHUB.remote, 'master:main']);
+git(['push', GITHUB.remote, tag]);
+console.log(`▸ 已推送源码 master 与 ${tag} 到 Gitee 与 GitHub`);
+
+/* ---- 8. 各自的清单写进各自的发行仓：**必须排在附件与推源码之后** ---- */
+
+await publishGiteeManifest(giteeManifest);
+await publishGithubManifest(githubManifest);
+await verifyManifest(GITEE.rawManifest, version, 'Gitee');
+await verifyManifest(GITHUB.rawManifest, version, 'GitHub');
 
 console.log(`\n✓ v${version} 发完了。`);
 console.log(`  官网已部署到 ${SITE_HOST}:${SITE_REMOTE}，下载按钮指向这一版`);
@@ -453,108 +486,183 @@ function deploySite() {
 }
 
 /**
- * 建发行版；已经建过（重跑）就把那一份取回来接着传附件
+ * 建 Gitee 发行版；已经建过（重跑）就把那一份取回来接着传附件
  * @returns 发行版对象（要它的 id）
  */
-async function ensureRelease() {
-    /* 先找现成的：重跑时（上传或清单失败）不该再建一次，也不该多传一份附件 */
-    const existing = await gitee(`/releases/tags/${tag}`, { method: 'GET' }, { silent404: true });
+async function ensureGiteeRelease() {
+    const existing = await giteeFetch(`/releases/tags/${tag}`, { method: 'GET' }, { silent404: true });
     if (existing?.id) {
-        console.log(`▸ v${version} 的发行版已经在了，接着走`);
+        console.log(`▸ Gitee 上 v${version} 的发行版已经在了，接着走`);
         return existing;
     }
 
-    const created = await gitee('/releases', {
+    const created = await giteeFetch('/releases', {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: new URLSearchParams({
             tag_name: tag,
             name: `v${version}`,
             body: notes,
-            target_commitish: 'master',
+            target_commitish: GITEE.branch,
             prerelease: 'false',
         }),
     });
-    if (!created) bail(`建发行版 ${tag} 失败（看上面 Gitee 的回包）`);
+    if (!created) bail(`建 Gitee 发行版 ${tag} 失败（看上面 Gitee 的回包）`);
     return created;
 }
 
 /**
- * 把安装包作为附件传上去。**匿名可下载**是这条路的前提（实测过），
- * 所以这里不需要任何额外的可见性设置
+ * 把安装包作为附件传到 Gitee 发行版
  * @param release 挂到哪个发行版；重跑时拿它查已有附件
  * @returns Gitee 回的那份附件信息；拿不到就算了（只是少一行核对）
  */
-async function upload(release) {
-    /* 重跑时附件可能已经在了：同名就不再传第二份，直接拿现成的那条 */
+async function uploadGitee(release) {
     const existed = release.assets?.find(a => a.name === artifactName);
     if (existed) {
-        console.log(`▸ ${artifactName} 已经在发行版上，跳过重复上传`);
+        console.log(`▸ ${artifactName} 已经在 Gitee 发行版上，跳过重复上传`);
         return existed;
     }
 
     const form = new FormData();
     form.append('file', new Blob([readFileSync(artifactPath)]), basename(artifactPath));
-    console.log(`▸ 上传 ${artifactName}…`);
-    return gitee(`/releases/${release.id}/attach_files`, { method: 'POST', body: form });
+    console.log(`▸ 上传 ${artifactName} 到 Gitee…`);
+    return giteeFetch(`/releases/${release.id}/attach_files`, { method: 'POST', body: form });
 }
 
 /**
- * 把清单写进发行仓的 master。**必须排在上传之后**：清单先落地的话，
+ * 建 GitHub 发行版；已经建过（重跑）就把那一份取回来接着传附件
+ * @returns 发行版对象（要它的 id）
+ */
+async function ensureGithubRelease() {
+    const existing = await githubFetch(`/releases/tags/${tag}`, { method: 'GET' }, { silent404: true });
+    if (existing?.id) {
+        console.log(`▸ GitHub 上 v${version} 的发行版已经在了，接着走`);
+        return existing;
+    }
+
+    const created = await githubFetch('/releases', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            tag_name: tag,
+            name: `v${version}`,
+            body: notes,
+            target_commitish: GITHUB.branch,
+            draft: false,
+            prerelease: false,
+        }),
+    });
+    if (!created) bail(`建 GitHub 发行版 ${tag} 失败（看上面 GitHub 的回包）`);
+    return created;
+}
+
+/**
+ * 把安装包作为附件传到 GitHub 发行版
+ * @param release 挂到哪个发行版；重跑时拿它查已有附件
+ * @returns 无；传不上去当场中止
+ */
+async function uploadGithub(release) {
+    const existed = release.assets?.find(a => a.name === artifactName);
+    if (existed) {
+        console.log(`▸ ${artifactName} 已经在 GitHub 发行版上，跳过重复上传`);
+        return;
+    }
+
+    console.log(`▸ 上传 ${artifactName} 到 GitHub…`);
+    const res = await fetch(`${GITHUB.uploads}/${release.id}/assets?name=${encodeURIComponent(artifactName)}`, {
+        method: 'POST',
+        headers: {
+            Authorization: `Bearer ${process.env.GITHUB_TOKEN}`,
+            Accept: 'application/vnd.github+json',
+            'X-GitHub-Api-Version': '2022-11-28',
+            'User-Agent': 'catUML-release',
+            'Content-Type': 'application/octet-stream',
+        },
+        body: readFileSync(artifactPath),
+    });
+    if (!res.ok) bail(`上传 GitHub 附件失败 HTTP ${res.status}：${(await res.text()).slice(0, 600)}`);
+}
+
+/**
+ * 把 Gitee 版清单写进发行仓。**必须排在上传之后**：清单先落地的话，
  * 已经装好的客户端会去拉一个还不存在的安装包
  * @param text 清单全文
  * @returns 无；写不进去当场中止
  */
-async function publishManifest(text) {
+async function publishGiteeManifest(text) {
     const path = '/contents/latest.json';
     /* Gitee 把「新建」与「更新」分成两个方法：新建 POST，更新 PUT 且必须带旧 sha。
        目录不存在时 Gitee 回的是空数组而不是 404，所以不能只看 null */
-    const current = await gitee(`${path}?ref=master`, { method: 'GET' }, { silent404: true });
+    const current = await giteeFetch(`${path}?ref=${GITEE.branch}`, { method: 'GET' }, { silent404: true });
     const existing = Array.isArray(current) ? null : current;
-    const saved = await gitee(path, {
+    const saved = await giteeFetch(path, {
         method: existing?.sha ? 'PUT' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
             content: Buffer.from(text, 'utf8').toString('base64'),
             message: `发布 v${version}`,
-            branch: 'master',
+            branch: GITEE.branch,
             ...(existing?.sha ? { sha: existing.sha } : {}),
         }),
     });
-    if (!saved) bail(`发行仓的 latest.json 没写进去。${OWNER}/${REPO} 要存在，且默认分支叫 master`);
-    console.log(`▸ 清单已写进发行仓 ${OWNER}/${REPO}`);
+    if (!saved) bail(`Gitee 发行仓的 latest.json 没写进去。${GITEE.owner}/${GITEE.repo} 要存在，且默认分支叫 ${GITEE.branch}`);
+    console.log(`▸ Gitee 清单已写进发行仓 ${GITEE.owner}/${GITEE.repo}`);
+}
+
+/**
+ * 把 GitHub 版清单写进发行仓
+ * @param text 清单全文
+ * @returns 无；写不进去当场中止
+ */
+async function publishGithubManifest(text) {
+    const path = '/contents/latest.json';
+    const current = await githubFetch(`${path}?ref=${GITHUB.branch}`, { method: 'GET' }, { silent404: true });
+    const saved = await githubFetch(path, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            content: Buffer.from(text, 'utf8').toString('base64'),
+            message: `发布 v${version}`,
+            branch: GITHUB.branch,
+            ...(current?.sha ? { sha: current.sha } : {}),
+        }),
+    });
+    if (!saved) bail(`GitHub 发行仓的 latest.json 没写进去。${GITHUB.owner}/${GITHUB.repo} 要存在，且默认分支叫 ${GITHUB.branch}`);
+    console.log(`▸ GitHub 清单已写进发行仓 ${GITHUB.owner}/${GITHUB.repo}`);
 }
 
 /**
  * 用**匿名**视角把清单读一遍。更新器不带任何凭据，这里读不到，
  * 用户那边就是「检查更新失败」——发完当场发现，比事后猜强
+ * @param url 清单 raw 地址
  * @param want 刚发出去的版本号
+ * @param label 哪一家，出错时好定位
  * @returns 无；匿名读不到当场中止
  */
-async function verifyManifest(want) {
+async function verifyManifest(url, want, label) {
     const deadline = Date.now() + 120_000;
     let note = '还没取到';
     while (true) {
         /* redirect: manual 是为了分清两层：gitee.com 回 302 = 源站已经认得这个文件，
-           真正取字节的 raw.giteeusercontent.com 对新文件要几十秒才铺开 */
-        const res = await fetch(`${RAW_MANIFEST}?t=${Date.now()}`, { redirect: 'manual' });
+           真正取字节的 raw.giteeusercontent.com 对新文件要几十秒才铺开；GitHub raw 直接 200 */
+        const res = await fetch(`${url}?t=${Date.now()}`, { redirect: 'manual' });
         const target = res.headers.get('location');
-        const sourceOk = res.status >= 300 && res.status < 400 && target?.includes('raw.giteeusercontent.com');
-        const body = sourceOk
+        const redirected = res.status >= 300 && res.status < 400 && Boolean(target);
+        const body = redirected
             ? await fetch(target).then(r => (r.ok ? r.json() : null)).catch(() => null)
             : res.ok ? await res.json().catch(() => null) : null;
 
         if (body?.version === want) {
-            console.log(`▸ 匿名可读已确认：${RAW_MANIFEST}`);
+            console.log(`▸ ${label} 清单匿名可读已确认：${url}`);
             return;
         }
         note = body?.version ? `读到的是 v${body.version}`
-            : sourceOk ? '源站已认得，内容 CDN 还没铺开'
+            : redirected ? '重定向后内容还没铺开'
             : `HTTP ${res.status}`;
         if (Date.now() >= deadline) break;
         await new Promise(r => setTimeout(r, 5000));
     }
-    bail(`更新清单匿名读不到（${note}）：${RAW_MANIFEST}\n  发行仓 ${OWNER}/${REPO} 必须是公开仓，默认分支叫 master\n  清单已经写进去了；等 raw 铺开后重跑同一条命令（--publish-current --skip-build）`);
+    bail(`${label} 更新清单匿名读不到（${note}）：${url}\n  发行仓必须是公开仓，默认分支叫 ${label === 'Gitee' ? GITEE.branch : GITHUB.branch}\n  清单已经写进去了；等 raw 铺开后重跑同一条命令（--publish-current --skip-build）`);
 }
 
 /**
@@ -564,17 +672,42 @@ async function verifyManifest(want) {
  * @param silent404 404 是否当成「还没有这个文件」静默返回，不往终端打错话
  * @returns 解析出来的 JSON；出错或对方没回内容就是 null（缘由已打在终端上）
  */
-async function gitee(path, init, { silent404 = false } = {}) {
-    const res = await fetch(`${API}${path}`, {
+async function giteeFetch(path, init, { silent404 = false } = {}) {
+    const res = await fetch(`${GITEE.api}${path}`, {
         ...init,
-        headers: { Authorization: `token ${token}`, ...(init.headers ?? {}) },
+        headers: { Authorization: `token ${process.env.GITEE_TOKEN}`, ...(init.headers ?? {}) },
     });
     const text = await res.text();
     if (!res.ok) {
-        /* 404 有时不是错，是「这个文件还没建」（第一次发版）。其余照样把回包原样打出来：
-           Gitee 的错话（权限不够、标签不存在、附件太大）都在里面，猜是猜不出来的 */
         if (silent404 && res.status === 404) return null;
         console.error(`✗ Gitee ${path} HTTP ${res.status}：${text.slice(0, 600)}`);
+        return null;
+    }
+    return text ? JSON.parse(text) : null;
+}
+
+/**
+ * 打一次 GitHub API
+ * @param path 拼在 API 根后面的路径
+ * @param init fetch 的那一份
+ * @param silent404 404 是否当成「还没有这个文件」静默返回，不往终端打错话
+ * @returns 解析出来的 JSON；出错或对方没回内容就是 null（缘由已打在终端上）
+ */
+async function githubFetch(path, init, { silent404 = false } = {}) {
+    const res = await fetch(`${GITHUB.api}${path}`, {
+        ...init,
+        headers: {
+            Accept: 'application/vnd.github+json',
+            Authorization: `Bearer ${process.env.GITHUB_TOKEN}`,
+            'X-GitHub-Api-Version': '2022-11-28',
+            'User-Agent': 'catUML-release',
+            ...(init.headers ?? {}),
+        },
+    });
+    const text = await res.text();
+    if (!res.ok) {
+        if (silent404 && res.status === 404) return null;
+        console.error(`✗ GitHub ${path} HTTP ${res.status}：${text.slice(0, 600)}`);
         return null;
     }
     return text ? JSON.parse(text) : null;
