@@ -1,0 +1,51 @@
+{
+    "$schema": "../gen/schemas/desktop-schema.json",
+    "identifier": "default",
+    "description": "窗口顶栏是自绘的（tauri.conf.json 关了 decorations），为此开了四个纯窗口操作：拖动 / 最小化 / 最大化 / 关闭。图库的读写走 fs 插件：读放宽到全盘（图跟着智能体的工作区走，工作区在哪个盘由用户决定）；写与删只许落在 .xiao 图文件本身、任意 UML 目录（MCP 画图的记号）与 catcodeai-uml（兼容标识 APP_ID）自己的数据目录（索引、设置）——手动画的图直接落在用户选的目录，所以写范围开到 .xiao 这一种后缀。MCP 自检、node 路径、亮文件夹、日志目录、更新这些都是自定义命令，不过 ACL。就这些——不碰 shell、不碰 process。",
+    "windows": ["main"],
+    "permissions": [
+        "core:window:allow-start-dragging",
+        "core:window:allow-minimize",
+        "core:window:allow-toggle-maximize",
+        "core:window:allow-close",
+        "core:window:allow-destroy",
+        "core:event:allow-listen",
+        "core:event:allow-unlisten",
+        "core:webview:allow-internal-toggle-devtools",
+        "core:path:default",
+        "dialog:allow-open",
+        "dialog:allow-save",
+        {
+            "identifier": "fs:allow-read-file",
+            "allow": [{ "path": "**" }]
+        },
+        {
+            "identifier": "fs:allow-read-text-file",
+            "allow": [{ "path": "**" }]
+        },
+        {
+            "identifier": "fs:allow-write-file",
+            "allow": [{ "path": "**/UML/**" }, { "path": "**/UML/*" }, { "path": "**/*.xiao" }, { "path": "$LOCALDATA/catcodeai-uml/**" }]
+        },
+        {
+            "identifier": "fs:allow-write-text-file",
+            "allow": [{ "path": "**/UML/**" }, { "path": "**/UML/*" }, { "path": "**/*.xiao" }, { "path": "$LOCALDATA/catcodeai-uml/**" }]
+        },
+        {
+            "identifier": "fs:allow-read-dir",
+            "allow": [{ "path": "**" }]
+        },
+        {
+            "identifier": "fs:allow-exists",
+            "allow": [{ "path": "**" }]
+        },
+        {
+            "identifier": "fs:allow-mkdir",
+            "allow": [{ "path": "**/UML" }, { "path": "**/UML/**" }, { "path": "**/UML/*" }, { "path": "$LOCALDATA/catcodeai-uml/**" }]
+        },
+        {
+            "identifier": "fs:allow-remove",
+            "allow": [{ "path": "**/UML/**" }, { "path": "**/UML/*" }, { "path": "**/*.xiao" }, { "path": "$LOCALDATA/catcodeai-uml/**" }]
+        }
+    ]
+}

@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="zh-CN">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>catUML MCP worker</title>
+    </head>
+    <body>
+        <!-- MCP 工具逻辑的宿主页：Rust 侧以 --mcp 启动时把它装进隐藏 WebView2，
+             渲染/落盘都在这一页里发生，永远不给人看 -->
+        <script type="module" src="/src/mcpWorker/main.ts"></script>
+    </body>
+</html>

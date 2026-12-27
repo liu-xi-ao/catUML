@@ -1,0 +1,18 @@
+{
+    "compilerOptions": {
+        "target": "ES2022",
+        "module": "ESNext",
+        "moduleResolution": "bundler",
+        "strict": true,
+        "esModuleInterop": true,
+        "skipLibCheck": true,
+        "allowImportingTsExtensions": true,
+        /* rendererEntry 把桌面侧的 DOM 渲染代码拉进根 tsc 图（layout/render 全家住在浏览器里） */
+        "lib": ["ES2022", "DOM", "DOM.Iterable"],
+        /* 钉死只认 node 这一组全局类型：不让 IDE 的 TS 服务去「自动发现」node_modules/@types
+           （重装依赖后它的缓存会停在没有 node 类型的旧状态，编辑器里一片爆红而命令行 tsc 是绿的） */
+        "types": ["node"],
+        "noEmit": true
+    },
+    "include": ["desktop/src/**/*.ts"]
+}

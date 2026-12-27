@@ -1,0 +1,5 @@
+# 唯一的产品是 desktop（Tauri 桌面端），根目录是它的内核。
+# 写成 workspace 只为一件事——在根目录 pnpm install 一次覆盖两边。
+packages:
+    - '.'
+    - 'desktop'

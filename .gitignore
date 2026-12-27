@@ -1,0 +1,63 @@
+node_modules
+eslintcache
+.claude
+*.txt
+!site/robots.txt
+*.oom
+官网内容
+
+# 凭据绝不入库。配置统一走 `xiao config` 写入 ~/.xiao/config.json
+.env
+.env.*
+# 支付相关的证书与私钥一律放仓库外；这里再兜一层，防手滑拷进来
+*.pem
+*.p12
+# 支付服务的测试订单：本地落盘，不进 git
+server/data/
+dist/
+*.tgz
+
+# 开发期上下文落盘（src/utils/devDump.ts）
+tmp.*
+
+# 测试跑完自己删的临时产物（test/docx-zip.test.ts 的第三方 reader 抽查）：
+# 正常路径删得掉，崩一次就会留下——别让它跟着签进去
+*.tmp.docx
+
+# 桌面端每轮结束落的那份上下文快照（src/server/contextDump.ts）：同样是开发期产物，
+# 且里面是整段对话与工作目录
+desktop-tmp.json
+desktop-tmp copy.json
+
+# 桌面端：Vite 产物、Tauri 的 Rust 编译目录（几百 MB，且全是派生物）
+desktop/dist
+# 付费包产物：发布时上传到服务器，不进安装包也不进仓库
+desktop/dist-paid
+# 完整版（本机自用）的前端产物与收好的散件目录
+desktop/dist-full
+desktop/full
+# 测试版（商业版语义 + 1 分钱测试单）的前端产物
+desktop/dist-test
+desktop/src-tauri/target
+desktop/src-tauri/gen
+# Playwright E2E 的产物与运行状态
+desktop/test-results
+
+# 官网首屏的浏览器端渲染引擎：desktop/site-demo 打出来的派生物（约 9 MB），
+# 部署前在 site/ 下跑 npm run build:engine 重建
+site/engine/
+# 图标处理器是独立的 cdylib crate（壳开了 strip 带不了它），编译目录同理
+desktop/icon-handler/target
+# 打包时拷进来的 Node 运行时（~100MB，见方案 3.7）
+desktop/src-tauri/resources
+desktop/src-tauri/binaries
+e2e-out/
+
+# 更新包的签名私钥：**绝不出现在仓库里**。它泄一次，任何人都能给你的用户推一个
+# 「签名有效」的更新包；丢一次，所有已装出去的客户端再也升不了级（只能让大家手动重装）。
+# 真身在 %USERPROFILE%\.tauri\ 下，仓库外；这里两道都堵上，防的是手滑拷进来
+*.key
+*.p8
+
+# 智能体画的图落在各项目 UML/ 下（含本仓库根的演示图），不进 git
+/UML/

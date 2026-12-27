@@ -1,0 +1,40 @@
+{
+    "name": "xiao-desktop",
+    "private": true,
+    "version": "0.3.38",
+    "type": "module",
+    "description": "catUML 的桌面端：Tauri 壳 + React 界面；MCP 引擎内置在壳里（--mcp），不再依赖仓库根的 node 内核",
+    "scripts": {
+        "dev": "vite",
+        "test:e2e": "playwright test",
+        "build": "tsc --noEmit && vite build",
+        "preview": "vite preview",
+        "tauri": "node scripts/sync-brand.mjs && tauri",
+        "tauri:dev": "node scripts/sync-brand.mjs && tauri dev",
+        "tauri:build": "node scripts/sync-brand.mjs && tauri build && node scripts/check-mcp.mjs",
+        "tauri:build:unsigned": "node scripts/sync-brand.mjs && tauri build --config src-tauri/tauri.unsigned.conf.json && node scripts/check-mcp.mjs",
+        "tauri:build:store": "node scripts/sync-brand.mjs && tauri build --features store --no-bundle",
+        "build:msix": "node scripts/build-msix.mjs",
+        "release": "node scripts/release.mjs"
+    },
+    "dependencies": {
+        "@anthropic-ai/sdk": "^1.22.0",
+        "elkjs": "^0.12.0",
+        "react": "^19.3.0",
+        "react-dom": "^19.3.0",
+        "react-markdown": "^10.1.0",
+        "remark-gfm": "^4.0.1",
+        "valibot": "^1.6.0"
+    },
+    "devDependencies": {
+        "@playwright/test": "^1.64.1",
+        "@tauri-apps/cli": "^2.11.4",
+        "@types/node": "^26.1.2",
+        "@types/react": "^19.3.0",
+        "@types/react-dom": "^19.3.0",
+        "@vitejs/plugin-react": "^6.1.1",
+        "sharp": "^0.35.5",
+        "typescript": "^5.9.3",
+        "vite": "^8.3.0"
+    }
+}

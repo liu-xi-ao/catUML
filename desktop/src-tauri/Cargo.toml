@@ -1,0 +1,36 @@
+[package]
+name = "xiao-desktop"
+version = "0.3.38"
+description = "catUML 的桌面端"
+edition = "2021"
+rust-version = "1.77.2"
+
+[features]
+default = []
+# 商店版：MSIX 分发，更新交给 Microsoft Store；自己那套更新器一条都不许跑
+store = []
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-fs = "2"
+tauri-plugin-single-instance = "2"
+serde_json = "1"
+serde = { version = "1", features = ["derive"] }
+tauri-plugin-updater = "=2.12.0"
+
+# 点图跳代码的收尾一步：把跳过去的编辑器窗口顶到前台（EnumWindows / SetForegroundWindow、
+# 进程快照捋属主）；编辑器装在非标准位置时问注册表要它的安装根（RegGetValueW）。
+# 双击 .xiao 把主窗顶到前台也走这套（后台被叫醒时得先 AttachThreadInput 挂上前台的输入队列）。
+# 版本与 tauri 带进来的那份一致，不额外多编一份
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.61", features = ["Win32_UI_WindowsAndMessaging", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Registry", "Win32_System_Threading"] }
+
+[profile.dev]
+debug = false
+
+[profile.release]
+strip = true

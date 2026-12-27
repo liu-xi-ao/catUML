@@ -1,0 +1,29 @@
+[package]
+name = "xiao-icon-handler"
+version = "0.3.3"
+edition = "2021"
+rust-version = "1.77.2"
+description = "资源管理器里按 .xiao 内的图种挑图标的 shell 扩展"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+# .xiao 是浏览器的 CompressionStream('gzip') 写的：Rust 壳从不解析容器，这里是第一个原生读它的
+flate2 = "1.1"
+serde_json = "1"
+windows = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_System_Com",
+    "Win32_System_LibraryLoader",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+# #[implement] 展开出来写的是 ::windows_core::… 绝对路径，得是本 crate 的直接依赖
+windows-core = "0.61"
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true
+panic = "abort"

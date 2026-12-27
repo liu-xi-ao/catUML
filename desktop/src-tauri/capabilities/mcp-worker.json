@@ -1,0 +1,37 @@
+{
+    "$schema": "../gen/schemas/desktop-schema.json",
+    "identifier": "mcp-worker",
+    "description": "--mcp 模式的隐藏工具页（mcp-worker.html）用的能力面：只需要 fs 与 path——读放宽到全盘（图跟着智能体的工作区走），写与建只许落在任意 UML 目录与 catcodeai-uml（兼容标识 APP_ID）自己的数据目录（索引）。worker 的派发/回执/唤起桌面端（mcp_worker_ready、mcp_reply、mcp_ensure_desktop、webview_log）都是自定义命令，不过 ACL。没有窗口操作、没有弹窗、没有事件——这页永远不给人看。",
+    "windows": ["mcp-worker"],
+    "permissions": [
+        "core:path:default",
+        {
+            "identifier": "fs:allow-read-file",
+            "allow": [{ "path": "**" }]
+        },
+        {
+            "identifier": "fs:allow-read-text-file",
+            "allow": [{ "path": "**" }]
+        },
+        {
+            "identifier": "fs:allow-write-file",
+            "allow": [{ "path": "**/UML/**" }, { "path": "**/UML/*" }, { "path": "$LOCALDATA/catcodeai-uml/**" }]
+        },
+        {
+            "identifier": "fs:allow-write-text-file",
+            "allow": [{ "path": "**/UML/**" }, { "path": "**/UML/*" }, { "path": "$LOCALDATA/catcodeai-uml/**" }]
+        },
+        {
+            "identifier": "fs:allow-read-dir",
+            "allow": [{ "path": "**" }]
+        },
+        {
+            "identifier": "fs:allow-exists",
+            "allow": [{ "path": "**" }]
+        },
+        {
+            "identifier": "fs:allow-mkdir",
+            "allow": [{ "path": "**/UML" }, { "path": "**/UML/**" }, { "path": "**/UML/*" }, { "path": "$LOCALDATA/catcodeai-uml/**" }]
+        }
+    ]
+}

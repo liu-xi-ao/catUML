@@ -1,0 +1,6 @@
+{
+  "_readme": "应用名字的唯一来源。改展示名只动 name，然后跑 pnpm brand:sync（生成物、Tauri 配置、VSCode 清单）；官网与文档文案需手工同步。id 是历史兼容标识（数据目录、许可、更新链），不要改。",
+  "name": "catUML",
+  "slug": "catuml",
+  "id": "catcodeai-uml"
+}

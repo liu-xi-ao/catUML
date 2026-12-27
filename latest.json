@@ -1,0 +1,11 @@
+{
+  "version": "0.3.38",
+  "notes": "首页添加教程链接棱台钮，明晰顺序图手改后JSON更新规范",
+  "pub_date": "2026-12-08T12:58:03.425Z",
+  "platforms": {
+    "windows-x86_64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSS1lsYVpVY3ViczhBaVBnZ0dFT0g0dVN3OHZZeE05UzQrV1hhQStCdkFBNzA3cHhVbmFFQ1ZYRUNWeFZ5OWQ3ZS92dkxJdE9CUmt3aktWOVBlQzcxRVdRRm1xTmlQQXdzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NzM0NTk2CWZpbGU6Y2F0VU1MXzAuMy4zOF94NjQtc2V0dXAuZXhlClppNGduTll1ZXpKcGZ1cVhpWXBJWkxxZHNkVGhrT2djdDBDOFVJSVhCb1NYempweWJDSlpHWCs0R0xWaG81MTdtM2NmVFJXd204eUJ2NUR0MnV0NUJBPT0K",
+      "url": "https://gitee.com/lxa-LXA/xiaoAgent/releases/download/v0.3.38/catUML_0.3.38_x64-setup.exe"
+    }
+  }
+}

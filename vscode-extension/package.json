@@ -1,0 +1,38 @@
+{
+    "name": "uml-jump",
+    "displayName": "catUML 跳转",
+    "description": "catUML 的双向跳转：点图打开证据文件并选中行区间；代码依据块头上方的「在图里看」把桌面端拉到对应元素。顺带给 .xiao 文件换上自家图标",
+    "version": "0.2.11",
+    "publisher": "catcodeai-uml",
+    "icon": "icon.png",
+    "engines": {
+        "vscode": "^1.70.0"
+    },
+    "contributes": {
+        "commands": [
+            {
+                "command": "xiaoUml.focusDiagram",
+                "title": "catUML：在图里找"
+            }
+        ],
+        "languages": [
+            {
+                "id": "xiao",
+                "aliases": ["catUML"],
+                "extensions": [".xiao"],
+                "icon": {
+                    "light": "./icons/xiao.png",
+                    "dark": "./icons/xiao.png"
+                }
+            }
+        ]
+    },
+    "activationEvents": [
+        "onStartupFinished",
+        "onCommand:xiaoUml.focusDiagram"
+    ],
+    "main": "./extension.js",
+    "categories": [
+        "Other"
+    ]
+}

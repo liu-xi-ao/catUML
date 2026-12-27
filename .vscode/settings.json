@@ -1,0 +1,8 @@
+{
+    "eslint.format.enable": true,
+    "eslint.lintTask.enable": true,
+    "tailwindCSS.lint.suggestCanonicalClasses": "ignore",
+    "rust-analyzer.linkedProjects": [
+        "desktop/src-tauri/Cargo.toml"
+    ]
+}

@@ -1,0 +1,24 @@
+{
+    "name": "catuml",
+    "version": "0.2.1",
+    "description": "catUML——本地 MCP 服务 + 桌面图库，给 Claude Code 等智能体画 UML",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "lint": "eslint .",
+        "typecheck": "tsc --noEmit -p desktop",
+        "brand:sync": "node desktop/scripts/sync-brand.mjs",
+        "brand:check": "node desktop/scripts/sync-brand.mjs --check",
+        "test:e2e": "pnpm --filter xiao-desktop test:e2e"
+    },
+    "license": "MIT",
+    "devDependencies": {
+        "@types/node": "^26.1.2",
+        "@typescript-eslint/utils": "^8.66.0",
+        "@vscode/vsce": "^4.0.0",
+        "eslint": "^10.8.1",
+        "typescript": "^5.7.0",
+        "typescript-eslint": "^8.66.0",
+        "vitest": "^4.1.11"
+    }
+}

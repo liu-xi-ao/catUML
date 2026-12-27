@@ -1,0 +1,8 @@
+{
+    "extends": "../tsconfig.json",
+    "compilerOptions": {
+        /* E2E 跑在 Node 里（读写临时目录、拉起应用）：只认 node 这组全局类型 */
+        "types": ["node"]
+    },
+    "include": ["**/*.ts"]
+}
