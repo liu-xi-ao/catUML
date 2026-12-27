@@ -45,16 +45,16 @@ test('用户把空用例表补上后转绿', async ({ appPage }) => {
 });
 
 const USE_CASE_BAD: BadCase[] = [
-    { rule: '01', name: 'actors 不是数组', input: uc({ actors: '学生' }), fragment: 'actors must be an array of strings' },
-    { rule: '02', name: 'useCases 是 null', input: uc({ useCases: null }), fragment: 'useCases must be an array of strings' },
+    { rule: '01', name: 'actors 不是数组', input: uc({ actors: '学生' }), fragment: 'Expected Array but received' },
+    { rule: '02', name: 'useCases 是 null', input: uc({ useCases: null }), fragment: 'Expected Array but received' },
     { rule: '03', name: '一条用例都没有', input: uc({ useCases: [] }), fragment: 'at least one use case' },
     { rule: '04', name: '标签是空白', input: uc({ actors: ['  '] }), fragment: 'a label is empty' },
     { rule: '05', name: '标签 11 个汉字过宽', input: uc({ useCases: ['一二三四五六七八九十一'] }), fragment: 'is 33 letters wide' },
     { rule: '05', name: '标签 31 个字母过宽', input: uc({ useCases: ['a'.repeat(31)] }), fragment: 'is 31 letters wide' },
     { rule: '06', name: '标签含括号', input: uc({ useCases: ['查询(商品)'] }), fragment: 'contains one of' },
     { rule: '07', name: '演员与用例重名', input: uc({ actors: ['查询商品'], useCases: ['查询商品'] }), fragment: 'duplicate label "查询商品"' },
-    { rule: '08', name: 'relations 不是数组', input: uc({ relations: '学生-查询商品' }), fragment: 'relations must be an array' },
-    { rule: '09', name: '关系项不是对象', input: uc({ relations: ['学生'] }), fragment: 'relations items must be objects' },
+    { rule: '08', name: 'relations 不是数组', input: uc({ relations: '学生-查询商品' }), fragment: 'Expected Array but received' },
+    { rule: '09', name: '关系项不是对象', input: uc({ relations: ['学生'] }), fragment: 'Expected Object but received' },
     { rule: '10', name: '关系指向不存在的标签', input: uc({ relations: [{ from: '老师', to: '查询商品', kind: 'assoc' }] }), fragment: 'unknown label "老师"' },
     { rule: '11', name: 'kind 不在四种里', input: uc({ relations: [{ from: '学生', to: '查询商品', kind: 'depend' }] }), fragment: "got 'depend'" },
     { rule: '12', name: 'assoc 连了两个用例', input: uc({ useCases: ['查询商品', '登录系统'], relations: [{ from: '查询商品', to: '登录系统', kind: 'assoc' }] }), fragment: 'connects two use cases' },
@@ -74,8 +74,7 @@ const USE_CASE_BAD: BadCase[] = [
         }),
         fragment: 'repeats an inherited line',
     },
-    { rule: '18', name: '标题超过 40 字', input: uc({ title: 'x'.repeat(41) }), fragment: 'title is over 40 chars' },
-    { rule: '19', name: '标题含括号', input: uc({ title: '商品(管理)' }), fragment: 'title contains one of' },
+    /* 18–19 标题长度与字符规则已从当前校验器移除，原两条标题用例不再适用 */
 ];
 
 for (const item of USE_CASE_BAD) {

@@ -36,13 +36,13 @@ const CLASS_INPUT = {
         {
             name: 'Shape',
             attributes: [{ visibility: 'protected', name: 'id', type: 'String' }],
-            methods: [{ visibility: 'public', name: 'draw', params: ['Renderer'], returns: 'void' }],
+            methods: [{ visibility: 'public', name: 'draw', params: [{ paramName: 'renderer', paramType: 'Renderer' }], returnType: 'void' }],
         },
         { name: 'Circle', attributes: [{ visibility: 'private', name: 'radius', type: 'double' }] },
         {
             name: 'Drawable',
             type: 'interface',
-            methods: [{ visibility: 'public', name: 'draw', params: ['Renderer'], returns: 'void' }],
+            methods: [{ visibility: 'public', name: 'draw', params: [{ paramName: 'renderer', paramType: 'Renderer' }], returnType: 'void' }],
         },
     ],
     relations: [

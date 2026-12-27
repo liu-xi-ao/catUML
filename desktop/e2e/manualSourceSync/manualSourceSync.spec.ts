@@ -222,21 +222,26 @@ test('用例图手改：元素按钮都能加、线能连，存盘后源 JSON �
         /* 五、保存退出，源栏里的 JSON 换成改后的名单 */
         await saveAndLeave(appPage);
         const source = await sourceJson(appPage) as {
-            title?: string; actors?: { id: string; label: string }[]; useCases?: { id: string; label: string }[];
+            title?: string; actors?: (string | { id: string; label: string })[]; useCases?: (string | { id: string; label: string })[];
             relations?: { from: string; to: string; kind: string }[];
         };
-        /* 源里节点带 id、关系按 id 连：断言前先把 id 换回标签，测的还是「名单与连线对不对」 */
-        const nodes = [...(source.actors ?? []), ...(source.useCases ?? [])];
-        const labelOf = new Map(nodes.map(node => [node.id, node.label]));
+        /* 老源里的字符串节点与手改新增的 id 节点混用：断言前统一折成标签/id 两张表 */
+        type Node = string | { id: string; label: string };
+        const nodes: Node[] = [...(source.actors ?? []), ...(source.useCases ?? [])];
+        const labelOfNode = (node: Node): string => (typeof node === 'string' ? node : node.label);
+        const idOfNode = (node: Node): string | undefined => (typeof node === 'string' ? undefined : node.id);
+        const labelOf = new Map(nodes.filter((node): node is { id: string; label: string } => typeof node !== 'string')
+            .map(node => [node.id, node.label]));
         const relations = (source.relations ?? []).map(one => ({
             from: labelOf.get(one.from) ?? one.from, to: labelOf.get(one.to) ?? one.to, kind: one.kind,
         }));
         expect(source.title).toBe('商品管理');
-        expect(nodes.map(node => node.label)).toEqual(expect.arrayContaining(['学生', '参与者', '查询商品', '下单', '用例1']));
-        expect(nodes.map(node => node.label)).not.toContain('登录系统');
+        expect(nodes.map(labelOfNode)).toEqual(expect.arrayContaining(['学生', '参与者', '查询商品', '下单', '用例1']));
+        expect(nodes.map(labelOfNode)).not.toContain('登录系统');
         expect(relations).toEqual(expect.arrayContaining([{ from: '参与者', to: '用例1', kind: 'assoc' }]));
         expect(relations.some(one => one.from === '登录系统' || one.to === '登录系统')).toBe(false);
-        expect(new Set(nodes.map(node => node.id)).size).toBe(nodes.length);
+        const ids = nodes.map(idOfNode).filter((id): id is string => id !== undefined);
+        expect(new Set(ids).size).toBe(ids.length);
     } finally {
         await leaveManualIfOpen(appPage);
         cleanupArtifacts();

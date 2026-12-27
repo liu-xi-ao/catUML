@@ -43,8 +43,8 @@ function seq(overrides: Record<string, unknown> = {}): Record<string, unknown> {
     return {
         kind: 'sequence',
         title: '下单流程',
-        participants: [{ kind: 'actor', label: '学生' }, { kind: 'boundary', label: '系统' }],
-        steps: [{ step: 'message', from: '学生', to: '系统', kind: 'sync', text: '查询商品' }],
+        participants: [{ id: 'A1', kind: 'actor', label: '学生' }, { id: 'P1', kind: 'boundary', label: '系统' }],
+        steps: [{ from: '学生', to: '系统', kind: 'sync', text: '查询商品' }],
         ...overrides,
     };
 }
@@ -60,7 +60,7 @@ function act(overrides: Record<string, unknown> = {}): Record<string, unknown> {
     };
 }
 
-/** 判断图：起点 → 判断 → 两条带字分支 */
+/** 判断图：起点 → 判断 → 两条带字分支 → 终点 */
 function branch(overrides: Record<string, unknown> = {}): Record<string, unknown> {
     return act({
         nodes: [
@@ -68,11 +68,14 @@ function branch(overrides: Record<string, unknown> = {}): Record<string, unknown
             { id: 'dec', kind: 'decision' },
             { id: 'yes', kind: 'action', text: '通过处理' },
             { id: 'no', kind: 'action', text: '退回处理' },
+            { id: 'end', kind: 'final' },
         ],
         edges: [
             { from: 'start', to: 'dec' },
             { from: 'dec', to: 'yes', label: '通过' },
             { from: 'dec', to: 'no', label: '退回' },
+            { from: 'yes', to: 'end' },
+            { from: 'no', to: 'end' },
         ],
         ...overrides,
     });
@@ -96,6 +99,7 @@ function flow(overrides: Record<string, unknown> = {}): Record<string, unknown> 
 /** 最小合法 ER 图 */
 function er(overrides: Record<string, unknown> = {}): Record<string, unknown> {
     return {
+        kind: 'er',
         title: '订单模型',
         entities: [{ id: 'E1', label: '学生', attributes: ['学号'] }, { id: 'E2', label: '课程', attributes: ['课程号'] }],
         relations: [{ label: '选修', entities: ['E1', 'E2'], cardinality: 'N:M' }],
@@ -103,10 +107,16 @@ function er(overrides: Record<string, unknown> = {}): Record<string, unknown> {
     };
 }
 
-/** 一条过宽的活动正文：13 个汉字，越 12 字的上限 */
-const WIDE_ACTION = { nodes: [{ id: 'start', kind: 'initial' }, { id: 'act', kind: 'action', text: '校验订单状态并生成发货单据' }] };
-/** 一条带标点的活动正文 */
-const PUNCT_ACTION = { nodes: [{ id: 'start', kind: 'initial' }, { id: 'act', kind: 'action', text: '受理/订单' }] };
+/** 一条过宽的活动正文：13 个汉字，越 12 字的上限；带终点，只踩宽度这一条 */
+const WIDE_ACTION = {
+    nodes: [{ id: 'start', kind: 'initial' }, { id: 'act', kind: 'action', text: '校验订单状态并生成发货单据' }, { id: 'end', kind: 'final' }],
+    edges: [{ from: 'start', to: 'act' }, { from: 'act', to: 'end' }],
+};
+/** 一条带标点的活动正文；带终点，只踩字符这一条 */
+const PUNCT_ACTION = {
+    nodes: [{ id: 'start', kind: 'initial' }, { id: 'act', kind: 'action', text: '受理/订单' }, { id: 'end', kind: 'final' }],
+    edges: [{ from: 'start', to: 'act' }, { from: 'act', to: 'end' }],
+};
 /** 65 个字母：恰好越过参与者标签 64 字的上限 */
 const LONG_LABEL = 'a'.repeat(65);
 
@@ -121,14 +131,6 @@ const TOGGLE_CASES: ToggleCase[] = [
         group: '用例图', rule: '标签禁用字符', name: '用例标签带括号',
         bad: uc({ useCases: ['查询(商品)'] }), fragment: 'contains one of', accepted: '用例图',
         other: { bad: act(PUNCT_ACTION), fragment: 'must not contain punctuation' },
-    },
-    {
-        group: '用例图', rule: '标题长度上限（40 字）', name: '标题 41 个字母过长',
-        bad: uc({ title: 'x'.repeat(41) }), fragment: 'title is over 40 chars', accepted: '用例图',
-    },
-    {
-        group: '用例图', rule: '标题禁用字符', name: '标题带括号',
-        bad: uc({ title: '商品(管理)' }), fragment: 'title contains one of', accepted: '用例图',
     },
     {
         group: '用例图', rule: '关系两端种类必须匹配', name: 'assoc 连了两个用例',
@@ -164,8 +166,8 @@ const TOGGLE_CASES: ToggleCase[] = [
         fragment: 'contains a forbidden character', accepted: '类图',
         other: {
             bad: seq({
-                participants: [{ kind: 'actor', label: '学生' }, { kind: 'boundary', label: '系统:甲' }],
-                steps: [{ step: 'message', from: '学生', to: '系统:甲', kind: 'sync', text: '查询商品' }],
+                participants: [{ id: 'A1', kind: 'actor', label: '学生' }, { id: 'P1', kind: 'boundary', label: '系统，甲' }],
+                steps: [{ from: '学生', to: '系统，甲', kind: 'sync', text: '查询商品' }],
             }),
             fragment: 'contains a forbidden character',
         },
@@ -205,33 +207,29 @@ const TOGGLE_CASES: ToggleCase[] = [
     {
         group: '顺序图', rule: '参与者标签长度上限（64 字）', name: '参与者标签 65 个字母过长',
         bad: seq({
-            participants: [{ kind: 'actor', label: '学生' }, { kind: 'boundary', label: LONG_LABEL }],
-            steps: [{ step: 'message', from: '学生', to: LONG_LABEL, kind: 'sync', text: '查询商品' }],
+            participants: [{ id: 'A1', kind: 'actor', label: '学生' }, { id: 'P1', kind: 'boundary', label: LONG_LABEL }],
+            steps: [{ from: '学生', to: LONG_LABEL, kind: 'sync', text: '查询商品' }],
         }),
         fragment: 'is over 64 chars', accepted: '顺序图',
     },
     {
-        group: '顺序图', rule: '参与者标签禁用字符', name: '参与者标签带冒号',
+        group: '顺序图', rule: '参与者标签禁用字符', name: '参与者标签带中文逗号',
         bad: seq({
-            participants: [{ kind: 'actor', label: '学生' }, { kind: 'boundary', label: '系统:甲' }],
-            steps: [{ step: 'message', from: '学生', to: '系统:甲', kind: 'sync', text: '查询商品' }],
+            participants: [{ id: 'A1', kind: 'actor', label: '学生' }, { id: 'P1', kind: 'boundary', label: '系统，甲' }],
+            steps: [{ from: '学生', to: '系统，甲', kind: 'sync', text: '查询商品' }],
         }),
         fragment: 'contains a forbidden character', accepted: '顺序图',
     },
     {
         group: '顺序图', rule: '消息正文长度上限（120 字）', name: '消息正文 121 个字母过长',
-        bad: seq({ steps: [{ step: 'message', from: '学生', to: '系统', kind: 'sync', text: 'a'.repeat(121) }] }),
+        bad: seq({ steps: [{ from: '学生', to: '系统', kind: 'sync', text: 'a'.repeat(121) }] }),
         fragment: 'is over 120 chars', accepted: '顺序图',
     },
     {
-        group: '顺序图', rule: '消息正文禁用字符', name: '消息正文带井号',
-        bad: seq({ steps: [{ step: 'message', from: '学生', to: '系统', kind: 'sync', text: '查询#商品' }] }),
+        group: '顺序图', rule: '消息正文禁用字符', name: '消息正文带中文逗号',
+        bad: seq({ steps: [{ from: '学生', to: '系统', kind: 'sync', text: '查询，商品' }] }),
         fragment: 'contains a forbidden character', accepted: '顺序图',
         other: { bad: act(PUNCT_ACTION), fragment: 'must not contain punctuation' },
-    },
-    {
-        group: '顺序图', rule: '标题长度上限（80 字）', name: '标题 81 个字母过长',
-        bad: seq({ title: 'x'.repeat(81) }), fragment: 'is over 80 chars', accepted: '顺序图',
     },
 
     /* ---------- 活动图：5 条 ---------- */
@@ -246,12 +244,28 @@ const TOGGLE_CASES: ToggleCase[] = [
     },
     {
         group: '活动图', rule: '泳道名不许标点；中文不写空格', name: '泳道名带斜杠',
-        bad: act({ lanes: [{ id: 'l1', name: '甲/乙组' }], nodes: [{ id: 'start', kind: 'initial' }, { id: 'act', kind: 'action', text: '受理订单', lane: 'l1' }] }),
+        bad: act({
+            lanes: [{ id: 'l1', name: '甲/乙组' }],
+            nodes: [
+                { id: 'start', kind: 'initial' },
+                { id: 'act', kind: 'action', text: '受理订单', lane: 'l1' },
+                { id: 'end', kind: 'final' },
+            ],
+            edges: [{ from: 'start', to: 'act' }, { from: 'act', to: 'end' }],
+        }),
         fragment: 'must not contain punctuation', accepted: '活动图',
     },
     {
         group: '活动图', rule: '判断的每条出边必须带标签', name: '判断分支漏写标签',
-        bad: branch({ edges: [{ from: 'start', to: 'dec' }, { from: 'dec', to: 'yes' }, { from: 'dec', to: 'no', label: '退回' }] }),
+        bad: branch({
+            edges: [
+                { from: 'start', to: 'dec' },
+                { from: 'dec', to: 'yes' },
+                { from: 'dec', to: 'no', label: '退回' },
+                { from: 'yes', to: 'end' },
+                { from: 'no', to: 'end' },
+            ],
+        }),
         fragment: 'edge from decision "dec" needs a label', accepted: '活动图',
     },
     /* ---------- 流程图：5 条 ---------- */
@@ -307,11 +321,7 @@ const TOGGLE_CASES: ToggleCase[] = [
         bad: er({ entities: [{ id: 'E1', label: '学生(甲)' }, { id: 'E2', label: '课程' }], relations: [] }),
         fragment: 'contains one of', accepted: 'ER 图',
     },
-    {
-        group: 'ER 图', rule: '标题长度与字符', name: '标题 81 个字母过长',
-        bad: er({ title: 'x'.repeat(81) }), fragment: 'is over 80 chars', accepted: 'ER 图',
-        other: { bad: uc({ title: 'x'.repeat(41) }), fragment: 'title is over 40 chars' },
-    },
+    /* 标题规则已从当前校验器与设置页移除，原 ER / 用例 / 顺序图标题开关用例不再适用 */
 ];
 
 /**

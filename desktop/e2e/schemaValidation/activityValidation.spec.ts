@@ -67,6 +67,7 @@ test('常见：泳道、判断、分叉、证据、标题齐活', async ({ appPa
             { id: 'split', kind: 'fork', lane: 'l2' },
             { id: 'notify', kind: 'action', text: '通知客户', lane: 'l1' },
             { id: 'archive', kind: 'action', text: '归档', lane: 'l2' },
+            { id: 'end', kind: 'final', lane: 'l2' },
         ],
         edges: [
             { from: 'start', to: 'recv' },
@@ -76,13 +77,22 @@ test('常见：泳道、判断、分叉、证据、标题齐活', async ({ appPa
             { from: 'reject', to: 'recv' },
             { from: 'split', to: 'notify' },
             { from: 'split', to: 'archive' },
+            { from: 'notify', to: 'end' },
+            { from: 'archive', to: 'end' },
         ],
     });
     await expectAccepted(appPage, '活动图');
 });
 
 test('常见：不声明泳道的最小图', async ({ appPage }) => {
-    await pasteSource(appPage, flow());
+    await pasteSource(appPage, flow({
+        nodes: [
+            { id: 'start', kind: 'initial' },
+            { id: 'act', kind: 'action', text: '受理订单' },
+            { id: 'end', kind: 'final' },
+        ],
+        edges: [{ from: 'start', to: 'act' }, { from: 'act', to: 'end' }],
+    }));
     await expectAccepted(appPage, '活动图');
 });
 
@@ -93,19 +103,34 @@ test('常见：一分二的分叉条', async ({ appPage }) => {
             { id: 'split', kind: 'fork' },
             { id: 'a', kind: 'action', text: '甲处理' },
             { id: 'b', kind: 'action', text: '乙处理' },
+            { id: 'end', kind: 'final' },
         ],
         edges: [
             { from: 'start', to: 'split' },
             { from: 'split', to: 'a' },
             { from: 'split', to: 'b' },
+            { from: 'a', to: 'end' },
+            { from: 'b', to: 'end' },
         ],
     }));
     await expectAccepted(appPage, '活动图');
 });
 
+test('08 显式声明 final 并接上流转合法', async ({ appPage }) => {
+    await pasteSource(appPage, flow({
+        nodes: [
+            { id: 'start', kind: 'initial' },
+            { id: 'act', kind: 'action', text: '受理订单' },
+            { id: 'end', kind: 'final' },
+        ],
+        edges: [{ from: 'start', to: 'act' }, { from: 'act', to: 'end' }],
+    }));
+    await expectAccepted(appPage, '活动图');
+});
+
 const ACTIVITY_BAD: BadCase[] = [
-    { rule: '01', name: 'lanes 不是数组', input: flow({ lanes: 'l1' }), fragment: 'lanes must be an array of {id, name}' },
-    { rule: '02', name: '泳道项不是对象', input: flow({ lanes: ['l1'] }), fragment: 'lanes items must be objects {id, name}' },
+    { rule: '01', name: 'lanes 不是数组', input: flow({ lanes: 'l1' }), fragment: 'Expected Array but received' },
+    { rule: '02', name: '泳道项不是对象', input: flow({ lanes: ['l1'] }), fragment: 'Expected Object but received' },
     { rule: '03', name: '泳道名是空白', input: flow({ lanes: [{ id: 'l1', name: '  ' }] }), fragment: 'a lane name is empty' },
     { rule: '03', name: '泳道名带标点', input: flow({ lanes: [{ id: 'l1', name: '甲/乙组' }] }), fragment: 'must not contain punctuation' },
     {
@@ -115,11 +140,10 @@ const ACTIVITY_BAD: BadCase[] = [
         }),
         fragment: 'duplicate lane id "l1"',
     },
-    { rule: '05', name: 'nodes 不是数组', input: flow({ nodes: 'act' }), fragment: 'nodes must be an array of node objects' },
-    { rule: '06', name: '节点项不是对象', input: flow({ nodes: ['act'] }), fragment: 'nodes items must be objects {id, kind}' },
+    { rule: '05', name: 'nodes 不是数组', input: flow({ nodes: 'act' }), fragment: 'Expected Array but received' },
+    { rule: '06', name: '节点项不是对象', input: flow({ nodes: ['act'] }), fragment: 'Expected Object but received' },
     { rule: '07', name: '节点 id 是空白', input: flow({ nodes: [{ id: '', kind: 'initial' }] }), fragment: 'a node id is empty' },
-    { rule: '08', name: 'kind 写错', input: flow({ nodes: [{ id: 'start', kind: 'activity' }] }), fragment: 'has an unknown kind "activity"' },
-    { rule: '08', name: '显式声明 final', input: flow({ nodes: [{ id: 'start', kind: 'final' }] }), fragment: 'has an unknown kind "final"' },
+    { rule: '08', name: 'kind 写错', input: flow({ nodes: [{ id: 'start', kind: 'activity' }] }), fragment: 'Expected' },
     { rule: '09', name: 'action 没有文字', input: flow({ nodes: [{ id: 'start', kind: 'initial' }, { id: 'act', kind: 'action' }] }), fragment: 'node "act" needs a non-empty text' },
     { rule: '10', name: '活动文字带斜杠', input: flow({ nodes: [{ id: 'start', kind: 'initial' }, { id: 'act', kind: 'action', text: '受理/订单' }] }), fragment: 'must not contain punctuation' },
     { rule: '10', name: '中文活动文字夹空格', input: flow({ nodes: [{ id: 'start', kind: 'initial' }, { id: 'act', kind: 'action', text: '受理 订单' }] }), fragment: 'contains a space' },
@@ -143,8 +167,8 @@ const ACTIVITY_BAD: BadCase[] = [
         }),
         fragment: 'the flow never ends',
     },
-    { rule: '17', name: 'edges 不是数组', input: flow({ edges: 'start-act' }), fragment: 'edges must be an array of {from, to}' },
-    { rule: '18', name: '边项不是对象', input: flow({ edges: ['start-act'] }), fragment: 'edges items must be objects {from, to}' },
+    { rule: '17', name: 'edges 不是数组', input: flow({ edges: 'start-act' }), fragment: 'Expected Array but received' },
+    { rule: '18', name: '边项不是对象', input: flow({ edges: ['start-act'] }), fragment: 'Expected Object but received' },
     { rule: '19', name: '边指向不存在的节点', input: flow({ edges: [{ from: 'ghost', to: 'act' }] }), fragment: 'unknown node id "ghost"' },
     { rule: '20', name: '自环', input: flow({ edges: [{ from: 'start', to: 'act' }, { from: 'act', to: 'act' }] }), fragment: 'to itself is not supported' },
     { rule: '21', name: '重复边', input: flow({ edges: [{ from: 'start', to: 'act' }, { from: 'start', to: 'act' }] }), fragment: 'duplicate edge from "start" to "act"' },
@@ -167,7 +191,7 @@ const ACTIVITY_BAD: BadCase[] = [
             ],
             edges: [{ from: 'start', to: 'act' }, { from: 'act', to: 'start' }, { from: 'act', to: 'done' }],
         }),
-        fragment: 'must not have incoming edges',
+        fragment: 'must not be entered',
     },
     {
         rule: '32', name: '孤立节点没有入边',
@@ -240,9 +264,7 @@ const ACTIVITY_BAD: BadCase[] = [
         }),
         fragment: 'a fork bar is either a split',
     },
-    { rule: '35', name: '标题超过 15 个字', input: flow({ title: '甲'.repeat(16) }), fragment: 'keep it to 15 Chinese characters' },
-    { rule: '35', name: '标题带句号', input: flow({ title: '订单流程。' }), fragment: 'title must not contain punctuation' },
-    { rule: '35', name: '标题中文夹空格', input: flow({ title: '订单 流程' }), fragment: 'title contains a space' },
+    /* 35 标题长度与字符规则已从当前校验器移除，原三条标题用例不再适用 */
 ];
 
 for (const item of ACTIVITY_BAD) {

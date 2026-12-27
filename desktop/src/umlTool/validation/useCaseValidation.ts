@@ -181,6 +181,7 @@ export function useCaseValidation(raw: unknown): ValidationOutcome<UseCaseSchema
     /* 01–05 两份名单：演员与用例共用同一套标签与 id 规则 */
     const actors = readNodes(input.actors, 'actors', 'A', rules, safeOf, idOf, usedIds, seenLabels, error);
     const useCases = readNodes(input.useCases, 'useCases', 'U', rules, safeOf, idOf, usedIds, seenLabels, error);
+    if (useCases.length === 0) error.push({ info: 'a use case diagram needs at least one use case.', id: null });
 
     /* id 与名字两张表：关系两端先认节点 id，认不出再按标签（老源）兜底 */
     const nameOf = new Map([...actors, ...useCases].map(node => [node.id, node.label]));

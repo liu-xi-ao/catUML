@@ -329,6 +329,16 @@ export function activityValidation(raw: unknown): ValidationOutcome<ActivitySche
             if (rules('initial-degree') && outs === 0) error.push({ info: `initial node "${node.id}" has no outgoing edge — the initial node must lead somewhere.`, id: node.id });
             continue;
         }
+        if (node.kind === 'decision' && rules('decision-degree')) {
+            if (ins !== 1) error.push({ info: `decision "${node.id}" has ${ins} incoming edges — a decision needs exactly one incoming edge.`, id: node.id });
+            if (outs < 2) error.push({ info: `decision "${node.id}" has ${outs} outgoing edges — a decision needs at least two outgoing edges.`, id: node.id });
+        }
+        if (node.kind === 'fork' && rules('fork-degree')) {
+            const split = ins === 1 && outs >= 2;
+            const join = ins >= 2 && outs === 1;
+            if (!split && !join)
+                error.push({ info: `a fork bar is either a split (one in, many out) or a join (many in, one out) — "${node.id}" has ${ins} in and ${outs} out.`, id: node.id });
+        }
         if (!rules('action-degree')) continue;
         if (ins === 0) error.push({ info: `node "${node.id}" has no incoming edge — every ${node.kind} must be reached by the flow.`, id: node.id });
         if (outs === 0) error.push({ info: `node "${node.id}" has no outgoing edge — every ${node.kind} must lead somewhere.`, id: node.id });
