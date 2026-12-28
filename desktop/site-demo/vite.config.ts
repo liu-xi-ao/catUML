@@ -6,9 +6,12 @@
 import { defineConfig } from 'vite';
 import type { Plugin } from 'vite';
 import { readdirSync, rmdirSync, unlinkSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const ENGINE_DIR = fileURLToPath(new URL('../../site/engine', import.meta.url));
+/** 官网源码在仓库旁边（与仓库同级）；可用 SITE_ENGINE_DIR 覆盖 */
+const ENGINE_DIR = process.env.SITE_ENGINE_DIR
+    ?? resolve(fileURLToPath(new URL('.', import.meta.url)), '..', '..', '..', 'site', 'engine');
 
 /**
  * 清空目录：Windows 上 rmSync 的 force 会静默跳过删不掉的项，这里逐项删、删完再收目录
