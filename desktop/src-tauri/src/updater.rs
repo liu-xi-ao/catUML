@@ -23,7 +23,7 @@ use tauri_plugin_updater::{Update, UpdaterExt};
 use crate::shell_log;
 
 /// Gitee 更新清单：国内优先走这条
-const MANIFEST_GITEE: &str = "https://gitee.com/lxa-LXA/catUML/raw/master/latest.json";
+const MANIFEST_GITEE: &str = "https://gitee.com/lxa-LXA/cat-uml/raw/master/latest.json";
 /// GitHub 更新清单：国外优先走这条；一条连不上会自动退回另一条
 const MANIFEST_GITHUB: &str = "https://raw.githubusercontent.com/liu-xi-ao/catUML/main/latest.json";
 

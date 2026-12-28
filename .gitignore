@@ -5,7 +5,7 @@ eslintcache
 !site/robots.txt
 *.oom
 官网内容
-
+assets
 # 凭据绝不入库。配置统一走 `xiao config` 写入 ~/.xiao/config.json
 .env
 .env.*

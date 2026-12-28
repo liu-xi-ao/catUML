@@ -42,18 +42,18 @@ const tauriDir = join(desktop, 'src-tauri');
 const confPath = join(tauriDir, 'tauri.conf.json');
 const changelogPath = join(root, 'CHANGELOG.md');
 const manifestPath = join(root, 'latest.json');
-/** 官网：本地 site/ 打包成 dist/，再覆盖到服务器 web 根 */
-const siteDir = join(root, 'site');
+/** 官网源码不放进开源仓：优先用 SITE_DIR，其次仓库内 site/，最后取仓库旁边的 site/ */
+const siteDir = process.env.SITE_DIR || (existsSync(join(root, 'site')) ? join(root, 'site') : resolve(root, '..', 'site'));
 const siteDist = join(siteDir, 'dist');
 
 /** 两家公开发行仓，各放一份安装包与自己的 latest.json；源地址与 updater.rs 保持一致 */
 const GITEE = {
     owner: 'lxa-LXA',
-    repo: 'catUML',
+    repo: 'cat-uml',
     branch: 'master',
-    api: 'https://gitee.com/api/v5/repos/lxa-LXA/catUML',
-    downloadBase: 'https://gitee.com/lxa-LXA/catUML/releases/download',
-    rawManifest: 'https://gitee.com/lxa-LXA/catUML/raw/master/latest.json',
+    api: 'https://gitee.com/api/v5/repos/lxa-LXA/cat-uml',
+    downloadBase: 'https://gitee.com/lxa-LXA/cat-uml/releases/download',
+    rawManifest: 'https://gitee.com/lxa-LXA/cat-uml/raw/master/latest.json',
 };
 const GITHUB = {
     owner: 'liu-xi-ao',
@@ -386,7 +386,7 @@ packSite();
 
 /* ---- 5. 提交、打标签（本地先落定；推源码仓排在附件传完以后） ---- */
 
-git(['add', 'desktop/package.json', 'desktop/src-tauri/tauri.conf.json', 'desktop/src-tauri/Cargo.toml', 'desktop/src-tauri/Cargo.lock', 'CHANGELOG.md', 'latest.json', 'desktop/scripts/release.mjs', 'site/styles.css', 'app.brand.json', 'desktop/scripts/sync-brand.mjs', 'desktop/src/brand.ts', 'desktop/src-tauri/src/brand.rs', 'vscode-extension/brand.js', 'vscode-extension/package.json', 'desktop/index.html', 'desktop/mcp-worker.html']);
+git(['add', 'desktop/package.json', 'desktop/src-tauri/tauri.conf.json', 'desktop/src-tauri/Cargo.toml', 'desktop/src-tauri/Cargo.lock', 'CHANGELOG.md', 'latest.json', 'desktop/scripts/release.mjs', 'app.brand.json', 'desktop/scripts/sync-brand.mjs', 'desktop/src/brand.ts', 'desktop/src-tauri/src/brand.rs', 'vscode-extension/brand.js', 'vscode-extension/package.json', 'desktop/index.html', 'desktop/mcp-worker.html']);
 if (gitText(['diff', '--cached', '--quiet']).ok) {
     console.log('▸ 没有要提交的改动（重跑）');
 } else {
@@ -429,9 +429,9 @@ deploySite();
 /* 标签与分支分开发：`push --tags` 会把本地所有旧标签一起推上去。
    GitHub 默认分支是 main，Gitee 是 master */
 git(['push', 'origin', 'master']);
-git(['push', 'origin', tag]);
+git(['push', '--force', 'origin', tag]);
 git(['push', GITHUB.remote, 'master:main']);
-git(['push', GITHUB.remote, tag]);
+git(['push', '--force', GITHUB.remote, tag]);
 console.log(`▸ 已推送源码 master 与 ${tag} 到 Gitee 与 GitHub`);
 
 /* ---- 8. 各自的清单写进各自的发行仓：**必须排在附件与推源码之后** ---- */
@@ -564,8 +564,17 @@ async function ensureGithubRelease() {
 async function uploadGithub(release) {
     const existed = release.assets?.find(a => a.name === artifactName);
     if (existed) {
-        console.log(`▸ ${artifactName} 已经在 GitHub 发行版上，跳过重复上传`);
-        return;
+        console.log(`▸ 删除 GitHub 发行版上的旧 ${artifactName}，换成本次构建…`);
+        const removed = await fetch(`${GITHUB.api}/releases/assets/${existed.id}`, {
+            method: 'DELETE',
+            headers: {
+                Authorization: `Bearer ${process.env.GITHUB_TOKEN}`,
+                Accept: 'application/vnd.github+json',
+                'X-GitHub-Api-Version': '2022-11-28',
+                'User-Agent': 'catUML-release',
+            },
+        });
+        if (!removed.ok) bail(`删除 GitHub 旧附件失败 HTTP ${removed.status}：${(await removed.text()).slice(0, 600)}`);
     }
 
     console.log(`▸ 上传 ${artifactName} 到 GitHub…`);

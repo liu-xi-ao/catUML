@@ -170,7 +170,7 @@ Rust 拉 latest.json（地址来自 tauri.conf.json 的 plugins.updater.endpoint
 
 ### 仓库怎么分
 
-- **Gitee**：`lxa-LXA/catUML`（`master` 分支），同时是源码仓与国内发行仓
+- **Gitee**：`lxa-LXA/cat-uml`（`master` 分支），同时是源码仓与国内发行仓
 - **GitHub**：`liu-xi-ao/catUML`（`main` 分支），同时是源码仓与海外发行仓
 - 两家各有一份 `latest.json` 与各版本的安装包，清单里的下载地址各指自己的发行版
 - 发版时 `latest.json` 与安装包各推一份；更新器读哪一家就下哪一家的包
@@ -200,7 +200,7 @@ Rust 拉 latest.json（地址来自 tauri.conf.json 的 plugins.updater.endpoint
   "platforms": {
     "windows-x86_64": {
       "signature": "<安装包 .sig 文件的内容>",
-      "url": "https://gitee.com/lxa-LXA/catUML/releases/download/v0.1.1/catUML_0.1.1_x64-setup.exe"
+      "url": "https://gitee.com/lxa-LXA/cat-uml/releases/download/v0.1.1/catUML_0.1.1_x64-setup.exe"
     }
   }
 }
