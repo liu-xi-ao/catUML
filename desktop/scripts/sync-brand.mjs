@@ -68,9 +68,10 @@ const PATCHED = [
 
 /** @param file 目标文件 @param text 期望内容 @returns 是否已一致；write 模式内容不同才落盘 */
 function settle(file, text) {
-    if (readFileSync(file, 'utf8') === text) return true;
+    const expected = text.replace(/\r\n/g, '\n');
+    if (readFileSync(file, 'utf8').replace(/\r\n/g, '\n') === expected) return true;
     if (check) return false;
-    writeFileSync(file, text);
+    writeFileSync(file, expected);
     return true;
 }
 
