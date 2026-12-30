@@ -654,20 +654,24 @@ async function verifyManifest(url, want, label) {
     while (true) {
         /* redirect: manual 是为了分清两层：gitee.com 回 302 = 源站已经认得这个文件，
            真正取字节的 raw.giteeusercontent.com 对新文件要几十秒才铺开；GitHub raw 直接 200 */
-        const res = await fetch(`${url}?t=${Date.now()}`, { redirect: 'manual' });
-        const target = res.headers.get('location');
-        const redirected = res.status >= 300 && res.status < 400 && Boolean(target);
-        const body = redirected
-            ? await fetch(target).then(r => (r.ok ? r.json() : null)).catch(() => null)
-            : res.ok ? await res.json().catch(() => null) : null;
+        try {
+            const res = await fetch(`${url}?t=${Date.now()}`, { redirect: 'manual' });
+            const target = res.headers.get('location');
+            const redirected = res.status >= 300 && res.status < 400 && Boolean(target);
+            const body = redirected
+                ? await fetch(target).then(r => (r.ok ? r.json() : null)).catch(() => null)
+                : res.ok ? await res.json().catch(() => null) : null;
 
-        if (body?.version === want) {
-            console.log(`▸ ${label} 清单匿名可读已确认：${url}`);
-            return;
+            if (body?.version === want) {
+                console.log(`▸ ${label} 清单匿名可读已确认：${url}`);
+                return;
+            }
+            note = body?.version ? `读到的是 v${body.version}`
+                : redirected ? '重定向后内容还没铺开'
+                : `HTTP ${res.status}`;
+        } catch (error) {
+            note = `网络请求失败：${error instanceof Error ? error.message : String(error)}`;
         }
-        note = body?.version ? `读到的是 v${body.version}`
-            : redirected ? '重定向后内容还没铺开'
-            : `HTTP ${res.status}`;
         if (Date.now() >= deadline) break;
         await new Promise(r => setTimeout(r, 5000));
     }
