@@ -11,9 +11,8 @@
 
 import { FRAGMENT_RULE, sequenceStepsOf } from '../validation/sequenceValidation.ts';
 import type { SeqFragmentKind, SeqFrameMove, SeqFrameOffsets, SeqMessageKind, SeqParticipantKind, SeqSchema, SeqStep } from '../validation/sequenceValidation.ts';
-import { LIFELINE_TAIL } from '../constants.ts';
-import { applyFragmentFrames, bottomLifelines, placeSequenceParticipants } from '../rendering/sequence/sequencePlacement.ts';
-import { drawFreeFrames, drawManualActivations, fitFreeFrames, hideAutoActivations, markActivationClaims,
+import { applyFragmentFrames, placeSequenceParticipants } from '../rendering/sequence/sequencePlacement.ts';
+import { fitFreeFrames, markActivationClaims,
     markMessageShifts, svgMarksOf } from '../rendering/sequence/sequenceSvg.ts';
 import { layoutMessageRows } from '../layout/sequenceLayout/main.ts';
 import { renderSequenceModel } from '../rendering/sequence/main.ts';
@@ -287,27 +286,14 @@ export function extractSequenceModel(spec: SeqSchema, input: unknown, svg?: stri
 }
 
 /**
- * 一张顺序图重画成 SVG：自动布局排版、补标题、摘掉已认领的自动激活条、织这张图冻着的样式、
- * 补上手工激活条，最后落手改拖出来的位移
+ * 布局阶段确定生命线和激活条，绘制时合并手改层，最后应用样式和拖动位移。
  * @param model 手改模型 @param styleKind 信封里的图种（织样式用） @param style 冻着的那套样式
  * @returns 可直接进画布的 SVG 原文（不合格的模型会抛，调用方接住）
  */
 export async function composeSequenceSvg(model: SequenceModel, styleKind: string, style: StyleValues): Promise<string> {
-    /* 手写布局一次排完（消息的 quiet/dy 都由布局照模型落） */
-    const laidOut = applyDiagramTitle(renderSequenceModel({ ...model, style }), model.title);
-    /* 已被认领成手工条的那些自动条：自动那层摘掉，改由 drawManualActivations 画 */
-    const svg = drawFreeFrames(hideAutoActivations(laidOut, model.hiddenActivations), model.frames);
-
-    /* 生命线只画到内容真正到底的地方（与预览区一致），且比最底下那条消息/激活条再多伸一截；
-       手工激活条拖得更下面时，线跟着它延长 */
-    const naturalBottom = viewBottomOf(svg);
-    const bottom = naturalBottom === null ? null
-        : Math.max(naturalBottom, ...model.activations.map(one => one.y + one.h)) + LIFELINE_TAIL;
-    /* 认领记录也埋进成品 SVG：源 JSON 不记它们，重开手改区照这张图量回来 */
-    const drawn = markActivationClaims(drawManualActivations(svg, model.activations), model.hiddenActivations);
-    /* 手工激活条排在织样式前头：它写的是默认那身行头，织样式那一步照「激活条」那一档再统一换装 */
-    const placed = placeSequenceParticipants(
-        applyStyle(bottom === null ? drawn : bottomLifelines(drawn, bottom), styleKind, style), model);
+    const svg = applyDiagramTitle(renderSequenceModel({ ...model, style }), model.title);
+    const drawn = markActivationClaims(svg, model.hiddenActivations);
+    const placed = placeSequenceParticipants(applyStyle(drawn, styleKind, style), model);
 
     /* 摆过框的片段放到最后：参与者挪过之后框的自动落点才是终值，手拉的偏移与平移叠在它上头 */
     const placements = drawnFragments(model)
@@ -318,12 +304,6 @@ export async function composeSequenceSvg(model: SequenceModel, styleKind: string
     const shifts = flattenMessages(model).flatMap((entry, index) =>
         entry.message.dy ? [{ index, dy: entry.message.dy }] : []);
     return markMessageShifts(framed, shifts);
-}
-
-/** @param svg 整张 SVG @returns 取景框的底边；没有 viewBox 给 null */
-function viewBottomOf(svg: string): number | null {
-    const found = /viewBox="([-\d.]+) ([-\d.]+) ([\d.]+) ([\d.]+)"/.exec(svg);
-    return found ? Number(found[2]) + Number(found[4]) : null;
 }
 
 /** @param steps 这一层的步 @param out 攒消息 id 用 @returns 无（深度优先收全） */

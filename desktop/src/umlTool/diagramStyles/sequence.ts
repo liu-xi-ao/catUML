@@ -44,10 +44,7 @@ const heads: Record<string, { d: string; refX: number; paint?: string }> = {
         paint: `fill:none !important;stroke:${messageInk.stroke} !important;stroke-width:1 !important`,
     },
 };
-const markerAttrs: [string, string | number][] = [
-    ['markerUnits', 'userSpaceOnUse'], ['refY', base / 2], ['markerWidth', height + 1], ['markerHeight', base + 2],
-];
-export const arrow = { base, height, open, heads, markerAttrs };
+export const arrow = { base, height, open, heads };
 
 /** 两类生命线的色号与线型 */
 const actorLine = { stroke: '#0080FF', width: 2 }, objectLine = { stroke: '#0000FF', width: thin };

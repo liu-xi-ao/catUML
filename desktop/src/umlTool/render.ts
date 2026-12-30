@@ -58,6 +58,5 @@ export function applyDiagramTitle(svg: string, title: string | null, at?: { x: n
 export { MAX_CANVAS_EDGE, RASTER_SCALE } from './constants.ts';
 export type { RasterFormat } from './constants.ts';
 export { CLASS_STYLE } from './diagramStyles/class.ts';
-export { styleSequence } from './rendering/sequence/sequenceSvg.ts';
 export { rasterSize, sizeSvg } from './deliverable/canvas.ts';
 export { rasterizeSvgAs } from './deliverable/raster.ts';

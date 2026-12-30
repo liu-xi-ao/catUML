@@ -6,3 +6,8 @@
 export function esc(s: string): string {
     return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
+
+/** 双引号包围的 XML 属性还需转义引号。 */
+export function escAttr(value: string): string {
+    return esc(value).replace(/"/g, '&quot;');
+}

@@ -230,42 +230,6 @@ function stretchRectFragment(tag: string, span: ReturnType<typeof spanOf>): stri
 }
 
 /**
- * 生命线下端统一停到一根线上：手改区里它不跟着取景框往下跌，只画到内容真正到底的地方。
- * 照生命线一路拉到底的自动激活条也一起收口（它是按拉动前的 y2 画的，不收会垂在生命线下面）
- * @param svg 整张 SVG @param bottom 下端停在哪（画布用户单位）
- * @returns 收/放好生命线与自动激活条的 SVG
- */
-export function bottomLifelines(svg: string, bottom: number): string {
-    /* 收口前的生命线下端：一直拉到这儿的自动激活条算「还开着」，得跟着一起收/放 */
-    const oldBottoms = [...svg.matchAll(LIFELINE)]
-        .map(match => attrNumber(match[0], 'y2')).filter((one): one is number => one !== null);
-    const lines = svg.replace(LIFELINE, tag =>
-        attrNumber(tag, 'y2') === null ? tag : withAttr(tag, 'y2', round(bottom)));
-    const clamped = lines.replace(/(<g class="xiao-activations">)([\s\S]*?)(<\/g>)/,
-        (_m, open: string, body: string, close: string) => open + body.replace(/<rect\b[^>]*>/g, tag => {
-            const y = attrNumber(tag, 'y'), h = attrNumber(tag, 'height');
-            if (y === null || h === null) return tag;
-            const barBottom = y + h;
-            const wasOpen = oldBottoms.some(one => barBottom >= one - 0.5);
-            return wasOpen ? withAttr(tag, 'height', round(Math.max(0, bottom - y))) : tag;
-        }) + close);
-    return withViewBottom(clamped, bottom);
-}
-
-/**
- * 取景框的底边不够就往高里撑到那儿：生命线收口后露出的那一截也得留在框里
- * @param svg 整张 SVG @param bottom 要包住的底边
- * @returns 底边够了的 SVG
- */
-function withViewBottom(svg: string, bottom: number): string {
-    const found = /viewBox="([-\d.]+) ([-\d.]+) ([\d.]+) ([\d.]+)"/.exec(svg);
-    if (!found) return svg;
-    const top = Number(found[2]), height = Number(found[4]);
-    return top + height >= bottom ? svg
-        : svg.replace(/viewBox="[^"]*"/, `viewBox="${found[1]} ${found[2]} ${found[3]} ${round(bottom - top)}"`);
-}
-
-/**
  * 手工加的激活条跟着它那条生命线横移：条上记着 owner（参与者 id），不用拿中心去对生命线
  * @param svg 整张 SVG @param moves 参与者位移
  * @returns 横移好的 SVG

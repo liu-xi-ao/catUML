@@ -53,19 +53,6 @@ export function attrText(attrs: string, name: string): string {
 }
 
 /**
- * 给一条已渲染的元素标签补行内样式（标签尾部可能是 `>` 也可能是 `/>`）
- * @param tag 元素标签原文 @param style 要写进 style="…" 的声明串
- * @returns 补好样式的标签；本来带 style 的就并进去（行内 !important 压得过里面原有的声明）
- */
-export function withInlineStyle(tag: string, style: string): string {
-    const at = tag.lastIndexOf('>');
-    const head = tag.slice(0, at).replace(/\/\s*$/, '');
-    return / style="[^"]*"/.test(head)
-        ? `${head.replace(/ style="([^"]*)"/, (_m, old: string) => ` style="${old};${style}"`)}>`
-        : `${head} style="${style}">`;
-}
-
-/**
  * 把一个属性换成新值（几何那几笔都这么改）
  * @param tag 元素标签原文 @param name 属性名 @param value 新值
  * @returns 换好的标签；没有这个属性时原样返回（`\b` 顺手挡掉 `y` 撞上 `ry` 这类同尾的名字）
@@ -83,4 +70,3 @@ export function withAttr(tag: string, name: string, value: string | number): str
 export function setAttr(tag: string, name: string, value: string | number): string {
     return new RegExp(`\\b${name}="`).test(tag) ? withAttr(tag, name, value) : tag.replace(/(\s*\/?>)$/, ` ${name}="${value}"$1`);
 }
-

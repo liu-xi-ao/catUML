@@ -10,7 +10,7 @@ import {
 import type { AddableKind, SeqFragmentEntry, SeqFrameLine, SequenceModel } from '../umlTool/editor/sequenceEditor.ts';
 import type { SeqFragmentKind, SeqFrameOffsets, SeqMessageKind, SeqStep } from '../umlTool/validation/sequenceValidation.ts';
 import { frameBoxAt, placeSequenceParticipants } from '../umlTool/rendering/sequence/sequencePlacement.ts';
-import { FRAME_PAD, FRAME_PAD_TOP } from '../umlTool/rendering/sequence/sequenceSvg.ts';
+import { FRAME_PAD, FRAME_PAD_TOP } from '../umlTool/layout/sequenceLayout/frames.ts';
 import { EqEditor } from './EqEditor.tsx';
 import { ManualShell, VIEW_GROW_AT, VIEW_GROW_BY, growView, unionView, viewOfSvg, withViewBox } from './ManualShell.tsx';
 import type { ManualEditor } from './ManualShell.tsx';

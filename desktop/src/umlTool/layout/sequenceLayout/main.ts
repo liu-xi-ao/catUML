@@ -1,15 +1,19 @@
 /* 顺序图：参与者横排，消息与嵌套片段按步序纵排。自动图和手改区共用同一套几何。 */
-import { MAN_FEET_PER_R, SEQUENCE_BOX_HEIGHT, SEQUENCE_OBJECTS } from '../../constants.ts';
+import { LIFELINE_TAIL, MAN_FEET_PER_R, SEQUENCE_BOX_HEIGHT, SEQUENCE_OBJECTS } from '../../constants.ts';
 import { sequenceStepsOf, type SeqSchema, type SeqParticipantKind, type SeqStep } from '../../validation/sequenceValidation.ts';
 import { defineLayout, type RenderOptions } from '../pipeline.ts';
 import { valueOf, type StyleValues } from '../../diagramStyles/styleDefs.ts';
-import { textWidth as measureText } from '../shared.ts';
+import { round as roundCoord, textWidth as measureText } from '../shared.ts';
+import { placeMessageLabels } from './messages.ts';
+import { fitFrames } from './frames.ts';
 
 export const layoutSequence = defineLayout({ prepare, measure, place, route });
 
 const FONT_SIZE = 16, MARGIN = 40;
 const BCE_ICON_H = 110, HEAD_GAP = 60;
-const ACTOR_R = 12, ACTOR_LABEL_DROP = 18, ACTOR_TAIL = 12;
+const LIFELINE_END = 2000, BOTTOM_GAP = 10;
+export const ACTOR_R = 12;
+const ACTOR_LABEL_DROP = 18, ACTOR_TAIL = 12;
 const FIRST_ROW_GAP = 44, MESSAGE_OFFSET = 30, ROW_GAP = 30;
 const LABEL_LIFT = 28, SELF_W = 60, SELF_H = 20;
 const FRAME_TOP = 20, FRAME_HEAD = 42, SECTION_HEAD = 36, FRAME_TAIL = 16, FRAME_GAP = 32, FRAME_X_PAD = 30;
@@ -20,9 +24,9 @@ type SequenceInput = {
     participants: readonly { id: string; kind: SeqParticipantKind; label: string }[];
     steps: SeqStep[];
 };
-type Head = ReturnType<typeof measure>['sizes'][number] & { cx: number; left: number };
+export type Head = ReturnType<typeof measure>['sizes'][number] & { cx: number; left: number };
 type PlacedMessage = { step: Extract<SeqStep, { step: 'message' }>; from: number; to: number; y: number };
-type PlacedFragment = {
+export type PlacedFragment = {
     step: Extract<SeqStep, { step: 'fragment' }>;
     top: number; bottom: number; left: number; right: number;
     sections: { label: string | null; sepY: number | null }[];
@@ -59,11 +63,11 @@ function measure({ participants, steps, style = {} }: SequenceInput) {
         const width = Math.max(88, Math.max(textWidth(label), textWidth(stereo)) + 30);
         return { id, kind, label, width, height: SEQUENCE_OBJECTS.bce ? BCE_ICON_H : SEQUENCE_BOX_HEIGHT, stereo };
     });
-    return { sizes, steps, textWidth };
+    return { sizes, steps, textWidth, bce: SEQUENCE_OBJECTS.bce };
 }
 
 /** 横向排生命线，纵向递归展开消息与嵌套片段。 */
-function place({ sizes, steps, textWidth }: ReturnType<typeof measure>) {
+function place({ sizes, steps, textWidth, bce }: ReturnType<typeof measure>) {
     let cursor = 0;
     const heads = sizes.map(size => {
         const left = cursor;
@@ -74,7 +78,7 @@ function place({ sizes, steps, textWidth }: ReturnType<typeof measure>) {
     const layout: Layout = { messages: [], fragments: [], rects: [] };
     const top = Math.max(...heads.map(head => head.height), 0) + FIRST_ROW_GAP;
     const contentBottom = layoutSteps(steps, top, heads, indexOf, layout);
-    return { heads, layout, contentBottom, textWidth };
+    return { heads, layout, contentBottom, textWidth, bce };
 }
 
 /**
@@ -128,15 +132,54 @@ function layoutSteps(steps: SeqStep[], start: number, heads: readonly Head[],
 }
 
 /** 消息横连两根生命线；自调用从同一根生命线出发并折返。 */
-function route({ heads, layout, contentBottom, textWidth }: ReturnType<typeof place>) {
-    const messages = layout.messages.map(({ step, from, to, y }) => {
+function routeMessages(heads: readonly Head[], layout: Layout) {
+    return layout.messages.map(({ step, from, to, y }) => {
         const x1 = heads[from]!.cx, x2 = heads[to]!.cx;
         const fold = from === to ? { x: round(x1 + SELF_W), y: round(y + SELF_H) } : null;
         return { step, x1: round(x1), x2: round(x2), y, fold,
-            labelX: round(fold ? x1 + 6 : (x1 + x2) / 2), labelY: round(y - LABEL_LIFT) };
+            labelX: round((x1 + x2) / 2), labelY: round(y - LABEL_LIFT) };
     });
+}
+
+export type RoutedMessage = ReturnType<typeof routeMessages>[number];
+
+/** 按箭头落点开条、返回消息起点收条。手改静默消息与人形参与者不生成自动条。 */
+function activationBars(heads: readonly Head[], messages: readonly RoutedMessage[], bottom: number) {
+    const events = new Map<string, { y: number; open: boolean }[]>();
+    for (const { step, y, fold } of messages) {
+        if (step.quiet) continue;
+        const back = step.kind === 'return';
+        const owner = back ? step.from : step.to;
+        const column = events.get(owner) ?? [];
+        column.push({ y: back ? y : fold?.y ?? y, open: !back });
+        events.set(owner, column);
+    }
+    const bars: { participant: string; x: number; y: number; h: number }[] = [];
+    for (const { kind, id, cx } of heads) {
+        const column = events.get(id);
+        if (kind === 'actor' || !column) continue;
+        column.sort((a, b) => a.y - b.y);
+        column.push({ y: bottom, open: false });
+        let top: number | null = null;
+        for (const { y, open } of column) {
+            if (open) top ??= y;
+            else if (top !== null) {
+                if (y - top >= 1) bars.push({ participant: id, x: cx, y: top, h: y - top });
+                top = null;
+            }
+        }
+    }
+    return bars;
+}
+
+/** 自调用先断行，片段按文字范围扩框；生命线沿用原始画布底边。 */
+function route({ heads, layout, contentBottom, textWidth, bce }: ReturnType<typeof place>) {
     const view = viewOf(heads, layout, contentBottom, textWidth);
-    return { heads, fragments: layout.fragments, rects: layout.rects, messages, view };
+    const bottom = Math.max(LIFELINE_END, roundCoord(view.y + view.h - BOTTOM_GAP));
+    const labeled = placeMessageLabels(routeMessages(heads, layout), heads, view);
+    const frames = fitFrames(layout.fragments, layout.rects, labeled.messages, labeled.view);
+    return { heads, bce, bottom, width: view.w, height: view.h, messages: labeled.messages, ...frames,
+        activations: activationBars(heads, labeled.messages, bottom) };
 }
 
 /**
@@ -176,8 +219,18 @@ function viewOf(heads: readonly Head[], layout: Layout, contentBottom: number, t
 }
 
 /** 手改模型已经有编号步序，不再从原始 Schema 转换。 */
-export function layoutSequenceModel(model: SequenceInput) {
-    return route(place(measure(model)));
+export function layoutSequenceModel(model: SequenceInput, manual?: readonly { y: number; h: number }[]) {
+    const scene = route(place(measure(model)));
+    if (!manual) return scene;
+    // 手改区按内容收口，未收到返回消息的自动条跟随生命线末端。
+    const { view } = scene;
+    const bottom = roundCoord(manual.reduce((end, bar) => Math.max(end, bar.y + bar.h), view.y + view.h) + LIFELINE_TAIL);
+    for (const bar of scene.activations) {
+        if (bar.y + bar.h >= scene.bottom - 0.5) bar.h = Math.max(0, bottom - bar.y);
+    }
+    scene.bottom = bottom;
+    view.h = roundCoord(bottom - view.y);
+    return scene;
 }
 
 /** 计算激活条位移只需消息行，不生成和解析 SVG。 */
