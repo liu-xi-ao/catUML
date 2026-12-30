@@ -4,22 +4,16 @@
  * 图才不会散架。纯字符串手术，坐标都是旧版那一套。
  */
 
-import { CONTROL_GROUP, FRAGMENT_LABEL, FRAGMENT_LABEL_TEXT, LIFELINE } from '../../constants.ts';
-import { attrNumber, attrText, groupEnd, round, setAttr, withAttr } from '../shared.ts';
+import { fragment as frame, lifeline, message } from './marks.ts';
+import { attrNumber, attrText, groupEnd, setAttr, withAttr } from '../svgTags.ts';
+import { round } from '../../layout/shared.ts';
 import type { SeqFragmentKind, SeqFrameMove, SeqFrameOffsets, SeqStep } from '../../validation/sequenceValidation.ts';
 import type { SequenceModel } from '../../editor/sequenceEditor.ts';
 
-/* applyStyle 会在类名后面追加 xiao-st-*，这里又跑在样式之后：类名一律只认前缀。
-   消息线、消息文字、片段框这几样在 constants.ts 里的原正则押的是整串相等，只能各留一份 */
-const MESSAGE_TAG = /<(?:line|path)\b[^>]*\bclass="messageLine[01](?: [^"]*)?"[^>]*>/g;
-
-const MESSAGE_TEXT_TAG = /<text\b[^>]*\bclass="messageText(?: [^"]*)?"[^>]*>[\s\S]*?<\/text>/g;
-
-const FRAME_TAG = /<line\b[^>]*\bclass="loopLine[^"]*"[^>]*>|<rect\b[^>]*\bclass="rect(?: [^"]*)?"[^>]*>/g;
-
-const RECT_FRAGMENT_TAG = /<rect\b[^>]*\bclass="rect(?: [^"]*)?"[^>]*>/g;
-
-const FRAME_TITLE_TAG = /<text\b[^>]*\bclass="(?:loopText|sectionTitle)(?: [^"]*)?"[^>]*>[\s\S]*?<\/text>/g;
+const { line: MESSAGE_TAG, text: MESSAGE_TEXT_TAG } = message;
+const { line: LIFELINE } = lifeline;
+const { frame: FRAME_TAG, rect: RECT_FRAGMENT_TAG, title: FRAME_TITLE_TAG, group: CONTROL_GROUP,
+    label: FRAGMENT_LABEL, labelText: FRAGMENT_LABEL_TEXT } = frame;
 
 /** 片段顶部那行条件（紧挨着角标右沿）：角标跟着左上角挪，它也得跟着，免得离了卡片 */
 const LOOP_TITLE_TAG = /<text\b[^>]*\bclass="loopText(?: [^"]*)?"[^>]*>[\s\S]*?<\/text>/g;

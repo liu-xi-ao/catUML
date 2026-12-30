@@ -12,15 +12,17 @@ export type { RenderOptions } from './pipeline.ts';
 /**
  * 仅按图种分流，算法选择留在各自的布局入口。
  * @param spec 已校验的图源 @param options 样式与布局偏好
- * @returns 尚未添加标题的 SVG
+ * @returns 保留图种与几何数据对应关系的场景
  */
-export function layoutOfDiagram(spec: DiagramSpec, options: RenderOptions): Promise<string> {
+export async function layoutOfDiagram(spec: DiagramSpec, options: RenderOptions) {
     switch (spec.kind) {
-        case 'class':    return layoutClass(spec, options);
-        case 'sequence': return layoutSequence(spec, options);
-        case 'usecase':  return layoutUseCase(spec, options);
-        case 'activity': return layoutActivity(spec, options);
-        case 'flow':     return layoutFlowchart(spec, options);
-        case 'er':       return layoutEr(spec, options);
+        case 'class':    return { kind: spec.kind, scene: await layoutClass(spec, options) };
+        case 'sequence': return { kind: spec.kind, scene: await layoutSequence(spec, options) };
+        case 'usecase':  return { kind: spec.kind, scene: await layoutUseCase(spec, options) };
+        case 'activity': return { kind: spec.kind, scene: await layoutActivity(spec, options) };
+        case 'flow':     return { kind: spec.kind, scene: await layoutFlowchart(spec, options) };
+        case 'er':       return { kind: spec.kind, scene: await layoutEr(spec, options) };
     }
 }
+
+export type DiagramScene = Awaited<ReturnType<typeof layoutOfDiagram>>;

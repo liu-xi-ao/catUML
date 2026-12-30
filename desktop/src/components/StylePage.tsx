@@ -9,7 +9,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { renderDiagram } from '../umlTool/render.ts';
 import { LAYERED_LAYOUT, SEQUENCE_OBJECTS } from '../umlTool/constants.ts';
-import { roleOfElement } from '../umlTool/diagramStyles/styleApply.ts';
+import { roleOfElement } from '../umlTool/rendering/styleApply.ts';
 import { DASH_CHOICES, FONT_CHOICES, GRAD_DIRS, GRAD_RAYS, SHADOW_DIRS, rolesOf, defOf, laneModeOf } from '../umlTool/diagramStyles/styleDefs.ts';
 import type { PropDef, RoleDef, StyleValues } from '../umlTool/diagramStyles/styleDefs.ts';
 import { loadStyle, saveStyle, resetStyle, readRouting, readSeqObjMode, writeSeqObjMode, readUcLayout, writeUcLayout, ROUTING_KEY } from '../umlTool/styleStore.ts';

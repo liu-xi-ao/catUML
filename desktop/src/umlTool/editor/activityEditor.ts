@@ -14,15 +14,17 @@
 import type { ActLane, ActText } from '../layout/activityLayout/utils.ts';
 import type { ActKind, ActNode, ActPoint, ActRect } from '../diagramStyles/act.ts';
 import {
-    ACT_TEXT, branchLabel, CSS, DEFS, escapeXml, headTriangle, LANE, LANE_TAB, laneSvg, lineSvg, markEdge,
-    nodeSize, nodeSvg, PAD, ROW_PAD, round, textWidth,
+    ACT_TEXT, branchLabel, LANE, LANE_TAB, nodeSize, PAD, ROW_PAD, round, textWidth,
 } from '../layout/activityLayout/utils.ts';
+import { ACTIVITY_CSS as CSS, ACTIVITY_DEFS as DEFS } from '../diagramStyles/activity.ts';
+import { branchSvg, escapeXml, headTriangle, laneSvg, lineSvg } from '../rendering/graph/main.ts';
+import { nodeSvg } from '../rendering/graph/nodes.tsx';
 import { isBoxKind } from '../diagramStyles/act.ts';
 import {
     anchor, HEAD, MIN_SEG, segHitsCircle, segHitsDiamond, segHitsRect,
 } from '../routing/geometry.ts';
 import { ObstacleRouter } from '../routing/ObstacleRouter.ts';
-import { flowNodeSvg, flowSize } from '../layout/flowchartLayout/shapes.ts';
+import { flowSize } from '../layout/flowchartLayout/shapes.ts';
 import { FLOWCHART_CSS, FLOWCHART_DEFS } from '../diagramStyles/flowchart.ts';
 
 /** 一颗节点：宽高由 kind+text 经 nodeSize 现算（改完字框子自己跟着变），不存；
@@ -343,17 +345,14 @@ export function composeActivitySvg(model: EditModel, view?: ActRect): string {
         heads.push(headTriangle(stop, (stop.x - prev.x) / run, (stop.y - prev.y) / run));
         if (!edge.label) continue;
         const spot = branchLabel(edge.path, edge.label, [...model.nodes.map(rectOf), ...placed], frame, edge.shift ?? undefined);
-        const marked = markEdge(spot.svg, edge.id);
-        /* 拖过的那行字把偏移也记在记号上（**紧跟 `data-edge`**：抽取那边照 `<text data-edge="…"` 认） */
-        labels.push(edge.shift ? marked.replace(/(<text data-edge="\d+")/,
-            `$1 data-shift="${round(edge.shift.x)},${round(edge.shift.y)}"`) : marked);
+        labels.push(branchSvg(spot, edge.id, edge.shift));
         placed.push(spot.box);
     }
 
     /* 2. 泳道与形状：盖上扎进框里的那一截线头。道名与形状那几件跟引擎共用 laneSvg/nodeSvg——两处各写一份迟早漂 */
     const lanes = model.lanes.map((lane, i) => laneSvg(asActLane(lane), lane.x, lane.w, model.height, i % 2 !== 0));
-    const shapes = model.nodes.map(node => (isFlowNode(node) ? flowNodeSvg : nodeSvg)(
-        asActNode(node), { x: node.cx, y: node.cy }, size.get(node.id)!, node.textStyle));
+    const shapes = model.nodes.map(node => nodeSvg(asActNode(node), { x: node.cx, y: node.cy },
+        size.get(node.id)!, isFlowNode(node), node.textStyle));
 
     /* 3. 拼：几条线的**终点**合用一个落点时，落点上叠着的是同一支三角，画一遍就够（原文一样就是同一支） */
     const tips = [...new Set(heads)].join('');

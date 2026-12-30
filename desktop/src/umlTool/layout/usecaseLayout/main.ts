@@ -4,9 +4,9 @@ import { defineLayout, type RenderOptions } from '../pipeline.ts';
 import { bandsSpecOf, useCasePartsOf } from './model.ts';
 import { measureBands, placeUseCaseBands } from './usecaseBands.ts';
 import { measureStress, placeUseCaseStress } from './usecaseStress.ts';
-import { route, emitSvg } from './useCaseScene.ts';
+import { route } from './useCaseScene.ts';
 
-export const layoutUseCase = defineLayout({ prepare, measure, place, route, emitSvg });
+export const layoutUseCase = defineLayout({ prepare, measure, place, route });
 
 /** 边框型按标签排布，重名时回退到按 id 排布的力导向。 */
 function prepare(spec: UseCaseSchema, { style, ucLayout }: RenderOptions) {

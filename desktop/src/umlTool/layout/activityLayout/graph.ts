@@ -1,33 +1,26 @@
 /* 活动图与流程图共享的排布引擎，版式规则见 ACTIVITY-LAYOUT.md。 */
 import type { ActCol, ActGraph, ActLink, ActText } from './utils.ts';
-import type { ActNode, ActPoint, ActRect } from '../../diagramStyles/act.ts';
+import type { ActNode, ActRect } from '../../diagramStyles/act.ts';
 import {
-    branchLabel, COL_GAP, CSS, DECISION_GAP, DEFS, headTriangle, LANE, LANE_TAB, laneSvg, lineSvg,
-    markEdge, PAD, RANK_GAP, ROW_PAD, round,
+    branchLabel, COL_GAP, DECISION_GAP, LANE, LANE_TAB, nodeRows, PAD, RANK_GAP, ROW_PAD,
 } from './utils.ts';
 import { assignSpots } from './layout.ts';
 import { ObstacleRouter } from '../../routing/ObstacleRouter.ts';
 
-type GraphKit = {
-    size(node: ActNode, text: ActText, vertical?: boolean): { w: number; h: number };
-    svg(node: ActNode, at: ActPoint, box: { w: number; h: number }, text: ActText): string;
-    diagram?: string;
-    defs?: string;
-    css?: string;
-};
+type MeasureNode = (node: ActNode, text: ActText, vertical: boolean) => { w: number; h: number };
 
-/** @param graph 图模型 @param text 字体 @param kit 节点尺寸和画法 @returns 拓扑行列，尚无物理坐标 */
-export function prepareGraph(graph: ActGraph, text: ActText, kit: GraphKit) {
+/** @param graph 图模型 @param text 字体 @param diagram 图种 @param measureNode 节点尺子 @returns 拓扑行列 */
+export function prepareGraph(graph: ActGraph, text: ActText, diagram: 'activity' | 'flowchart', measureNode: MeasureNode) {
     if (!graph.lanes.length) graph.lanes.push({ id: '', name: '' });
     const { spot } = assignSpots(graph);
     const row = new Map([...spot].map(([id, at]) => [id, at.row]));
     const col = new Map([...spot].map(([id, at]) => [id, at.col]));
-    return { graph, text, kit, row, col, hasLanes: graph.lanes[0]?.id !== '' };
+    return { graph, text, diagram, measureNode, row, col, hasLanes: graph.lanes[0]?.id !== '' };
 }
 
 /** @param model 已分配行列的图 @returns 所有节点的最终尺寸 */
 function measure(model: ReturnType<typeof prepareGraph>) {
-    const { graph, row, text, kit } = model;
+    const { graph, row, text, measureNode } = model;
     // 多数邻居在同一行时用竖条。后续摆位只调整中心，不再改变尺寸。
     const vertical = (node: ActNode): boolean => {
         if (node.kind !== 'fork') return false;
@@ -40,7 +33,7 @@ function measure(model: ReturnType<typeof prepareGraph>) {
         }
         return across > along;
     };
-    const size = new Map(graph.nodes.map(node => [node.id, kit.size(node, text, vertical(node))]));
+    const size = new Map(graph.nodes.map(node => [node.id, measureNode(node, text, vertical(node))]));
     return { ...model, size };
 }
 
@@ -121,7 +114,10 @@ function place(measured: ReturnType<typeof measure>) {
 /** @param layout 已摆放的图 @returns 完成避障和合并拐点的路径与箭尖 */
 function route(layout: ReturnType<typeof place>) {
     const { graph, byId, row, center, boxOf } = layout;
-    const nodes = graph.nodes.map(node => ({ ...node, box: boxOf(node), center: center.get(node.id)! }));
+    const nodes = graph.nodes.map(node => {
+        const at = center.get(node.id)!;
+        return { ...node, box: boxOf(node), center: at, rows: nodeRows(node, at, layout.text) };
+    });
     const router = new ObstacleRouter(nodes, graph.links);
     // 判断框的本道同排和下行分支先占顶点，跨道及回边后排。
     const firstOut = (link: ActLink): number => {
@@ -130,31 +126,18 @@ function route(layout: ReturnType<typeof place>) {
             && row.get(tail.id)! >= row.get(head.id)! ? 1 : 0;
     };
     const ordered = [...graph.links].sort((a, b) => firstOut(b) - firstOut(a));
-    return { ...layout, routes: router.routeAll(ordered) };
-}
-
-/** @param scene 最终几何 @returns 按底图、线、节点、箭头、标签顺序装配的 SVG */
-function emitSvg(scene: ReturnType<typeof route>): string {
-    const { graph, size, center, boxOf, routes, width, height, kit, text } = scene;
-    const lanes = scene.hasLanes ? graph.lanes.map((lane, i) => laneSvg(lane, scene.laneX[i]!, scene.laneW[i]!, scene.bottom, i % 2 !== 0)) : [];
-    const shapes = graph.nodes.map(node => kit.svg(node, center.get(node.id)!, size.get(node.id)!, text));
-    const heads = new Set<string>();
-    const lines: string[] = [], labels: string[] = [];
-    const blocks = graph.nodes.map(boxOf);
+    const { width, height, diagram, text, hasLanes, laneX, laneW, bottom } = layout;
+    const lanes = hasLanes ? graph.lanes.map((lane, i) => ({ lane, x: laneX[i]!, w: laneW[i]!, h: bottom })) : [];
+    // 分支文字依次避开节点以及已落位的文字，不能按图层拆开重排。
+    const blocks = nodes.map(node => node.box);
     const frame = { x: 0, y: 0, w: width, h: height };
-    for (const edge of routes) {
-        const { points, arrow } = edge;
-        lines.push(lineSvg(points, edge.owner, edge.from.id, edge.to.id));
-        heads.add(headTriangle(arrow.at, arrow.ux, arrow.uy));
-        if (!edge.text) continue;
-        const spot = branchLabel(points, edge.text, blocks, frame);
-        labels.push(markEdge(spot.svg, edge.owner));
-        blocks.push(spot.box);
-    }
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${round(width)} ${round(height)}" `
-        + `data-diagram="${kit.diagram ?? 'activity'}" data-canvas="${round(width)},${round(height)}">`
-        + `${kit.defs ?? DEFS}${kit.css ?? CSS}${lanes.join('')}${lines.join('')}${shapes.join('')}`
-        + `${[...heads].join('')}${labels.join('')}</svg>`;
+    const routes = router.routeAll(ordered).map(edge => {
+        const label = edge.text ? branchLabel(edge.points, edge.text, blocks, frame) : null;
+        if (label) blocks.push(label.box);
+        return { ...edge, label };
+    });
+    return { diagram, text, width, height, lanes, nodes, routes };
 }
 
-export const graphStages = { measure, place, route, emitSvg };
+export type GraphScene = ReturnType<typeof route>;
+export const graphStages = { measure, place, route };

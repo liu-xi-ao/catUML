@@ -17,7 +17,7 @@ export const USECASE_STROKE = '#0080FF';
 export const USECASE_ELLIPSE_RATIO = 0.72;
 
 /** 火柴人的配色：自家那支笔的兜底色 */
-const USECASE_ACTOR_INK = { fill: '#fffbe6', stroke: '#2979ff' };
+export const USECASE_ACTOR_INK = { fill: '#fffbe6', stroke: '#2979ff' };
 
 /** 火柴人的整条 style 属性 */
 export const USECASE_ACTOR_STYLE =
@@ -70,8 +70,8 @@ export const USECASE_GRADIENT_EL = linearGradientDef(USECASE_GRADIENT);
 const ROLES: RoleDef[] = [
     { role: 'bg', label: '画布背景', props: gradFill('#FFFFFF', '底色') },
     { role: 'actor', label: '演员火柴人', props: [
-        ...gradFill('#fffbe6'),
-        { key: 'stroke', label: '描边', type: 'color', def: '#2979ff' },
+        ...gradFill(USECASE_ACTOR_INK.fill),
+        { key: 'stroke', label: '描边', type: 'color', def: USECASE_ACTOR_INK.stroke },
         { key: 'strokeWidth', label: '描边粗细', type: 'number', def: 2, min: 0.2, max: 6, step: 0.1, unit: 'px' },
     ] },
     /* 边框型那圈系统边界框（力导向档没有这圈，样式照存、只在那档不落笔；一圈线框不摊阴影） */
@@ -82,8 +82,8 @@ const ROLES: RoleDef[] = [
         { key: 'radius', label: '圆角', type: 'number', def: USECASE_FRAME.radius, min: 0, max: 40, step: 1, unit: 'px' },
     ] },
     { role: 'uc-ellipse', label: '用例椭圆', props: [
-        ...gradFill('#F4FFFF', '填充', 'se', '#C8FFFF'),
-        { key: 'stroke', label: '描边', type: 'color', def: '#0080FF' },
+        ...gradFill(USECASE_GRADIENT.from, '填充', 'se', USECASE_GRADIENT.to),
+        { key: 'stroke', label: '描边', type: 'color', def: USECASE_STROKE },
         { key: 'strokeWidth', label: '描边粗细', type: 'number', def: 1, min: 0.2, max: 6, step: 0.1, unit: 'px' },
     ] },
     { role: 'uc-text', label: '文字（演员与用例）', props: textProps('#333333', 15, 'SimSun,"宋体",serif') },

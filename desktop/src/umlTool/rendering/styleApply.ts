@@ -1,17 +1,11 @@
 /*
- * 样式落笔：把一份 StyleValues 织进渲染出来的 SVG。做法是**开标签手术**——
- * 按各图种的稳定记号认出每种角色的元素，给它追加 `class="xiao-st-<角色>"`（点选认角色就靠它）
- * 与行内 `!important` 覆写（行内 important 压得过主题 CSS、也压得过管线自己写好的行内样式——
- * 后写者在同一个 style 属性里胜出；栅格化成 PNG 也认行内）。
- *
- * 认领规则按序执行、先到先得：已被打上 xiao-st- 的标签不再改判。匹配全部押在
- * 各引擎亲手写下的记号上（data-kind / data-edge / classDef 的类名 / 渐变 id / 关系线的定色），
- * 这些记号就是各引擎的输出契约，比布局坐标稳得多。
+ * 新模板用 data-paint-role 声明角色，data-paint 决定部位允许的装饰。
+ * 手改及旧模板依次补认未声明角色的标签。两条路径共用 xiao-st-* 点选标识和资源命名空间。
  */
 
-import type { StyleFacet, StyleValues } from './styleDefs.ts';
-import { rolesOf, valueOf, defOf, cssOf, dashDecl, gradOf, gradId, fillTouched, laneModeOf, shadowDecl, GRAD_DIRS } from './styleDefs.ts';
-import { CLASS_RELATION_KINDS, CLASS_RELATIONS, SOLID_HEAD_CLASS, relHeadClass, relLineClass, type ClassRelationKind } from './classRelations.ts';
+import type { StyleFacet, StyleValues } from '../diagramStyles/styleDefs.ts';
+import { rolesOf, valueOf, defOf, cssOf, dashDecl, gradOf, gradId, fillTouched, laneModeOf, shadowDecl, GRAD_DIRS } from '../diagramStyles/styleDefs.ts';
+import { CLASS_RELATION_KINDS, CLASS_RELATIONS, SOLID_HEAD_CLASS, relHeadClass, relLineClass, type ClassRelationKind } from '../diagramStyles/classRelations.ts';
 
 /** 一条认领规则：开标签的正则 + 它算哪种角色（only 限这一匹配只落哪几个属性——同角色两副面孔时用；
  *  icon 标记这条认的是图标那副面孔：缺省色按图标档取，方框那副不跟图标档变；
@@ -153,6 +147,11 @@ const RULES: Record<string, Rule[]> = {
 const styleSession = Math.random().toString(36).slice(2, 6);
 let styleInstance = 0;
 
+/** 只为有覆盖值的部位启用变量，避免空变量覆盖图元自身的缺省值。 */
+const paintProperties = ['fill', 'stroke', 'stroke-width', 'stroke-dasharray', 'filter'];
+const paintCss = paintProperties.map(key =>
+    `[data-paint][data-override~="${key}"]{${key}:var(--xiao-${key}) !important}`).join('');
+
 /**
  * 把一份样式织进渲染产物：认领打标 + 行内覆写 + 背景垫底 + 文字档的后代规则，最后给 defs 换本图专用的 id。
  * 什么都没改也会打标（点选认角色靠 class）并垫上默认白底
@@ -161,6 +160,14 @@ let styleInstance = 0;
  */
 export function applyStyle(svg: string, kind: string, values: StyleValues): string {
     let out = insertHead(svg, kind, values);
+    // 新模板直接声明角色，手改与旧图才需要按原生色号、类名等补认。
+    out = out.replace(/<[a-zA-Z]+\b[^>]*\bdata-paint-role="([a-z-]+)"[^>]*>/g, (tag: string, role: string) => {
+        if (tag.includes('xiao-st-')) return tag;
+        const parts = /\bdata-paint="([a-z ]+)"/.exec(tag)?.[1]?.split(' ');
+        if (!parts) return stamp(tag, kind, values, { role });
+        const only = parts.map(key => key === 'width' ? 'strokeWidth' : key);
+        return stamp(tag, kind, values, { role, only, noShadow: !parts.includes('shadow') });
+    });
     for (const rule of RULES[kind] ?? []) {
         out = out.replace(rule.re, (tag: string) => tag.includes('xiao-st-') ? tag : stamp(tag, kind, values, rule));
     }
@@ -171,6 +178,7 @@ export function applyStyle(svg: string, kind: string, values: StyleValues): stri
        规则要带根 svg 的 id：管线自己写的 `#xiao-dg-2 text{font-family:… !important}`
        是 (1,0,1)，裸类名选择器 (1,1,0) 以下的统统压不过——ER 端标字体就是这样没生效的 */
     const textRules = descendantRules(kind, values, svgScope(out));
+    if (out.includes('data-override=')) textRules.push(paintCss);
     if (textRules.length > 0) {
         const at = out.indexOf('</svg>');
         if (at >= 0) out = out.slice(0, at) + `<style>${textRules.join('')}</style>` + out.slice(at);
@@ -440,7 +448,7 @@ function insertHead(svg: string, kind: string, values: StyleValues): string {
 }
 
 /** only 名单放行：渐变那几件跟着本条的起色键走（起色被限掉的角色它们自然也进不来） */
-function wantsProp(rule: Rule, key: string): boolean {
+function wantsProp(rule: Omit<Rule, 're'>, key: string): boolean {
     if (!rule.only) return true;
     return rule.only.includes(key)
         || (rule.only.includes(rule.fillKey ?? 'fill') && ['fill2', 'fillDir', 'fillDeg', 'fillRadius'].includes(key));
@@ -451,7 +459,7 @@ function wantsProp(rule: Rule, key: string): boolean {
  * @param tag 原开标签 @param kind 图种 @param values 改值表 @param rule 认领它的规则
  * @returns 改写后的开标签
  */
-function stamp(tag: string, kind: string, values: StyleValues, rule: Rule): string {
+function stamp(tag: string, kind: string, values: StyleValues, rule: Omit<Rule, 're'>): string {
     /* 这副面孔的缺省：图标规则按图标档算色，方框规则永远是框那身 */
     const facet: StyleFacet = rule.icon ? 'icon' : 'box';
     /* 泳道底那两条的填充来源：深道交替档读 fillDark、穿 -dark 那支渐变；统一档折回 fill、与浅道同一副 */
@@ -525,6 +533,16 @@ function stamp(tag: string, kind: string, values: StyleValues, rule: Rule): stri
         : last.replace(/\s*\/?>$/, close => ` class="xiao-st-${rule.role}"${close}`);
     out = head + stamped;
     if (decls.length === 0) return out;
+    if (tag.includes('data-paint-role=') && tag.includes('data-paint=')) {
+        const keys: string[] = [];
+        for (const [i, decl] of decls.entries()) {
+            const key = decl.slice(0, decl.indexOf(':'));
+            if (!paintProperties.includes(key)) continue;
+            keys.push(key);
+            decls[i] = `--xiao-${decl}`;
+        }
+        if (keys.length) out = out.replace(/\s*\/?>$/, close => ` data-override="${keys.join(' ')}"${close}`);
+    }
     const cut2 = out.lastIndexOf('<');
     const head2 = out.slice(0, cut2), last2 = out.slice(cut2);
     const styled = last2.includes('style="')

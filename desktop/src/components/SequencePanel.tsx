@@ -9,8 +9,8 @@ import {
 } from '../umlTool/editor/sequenceEditor.ts';
 import type { AddableKind, SeqFragmentEntry, SeqFrameLine, SequenceModel } from '../umlTool/editor/sequenceEditor.ts';
 import type { SeqFragmentKind, SeqFrameOffsets, SeqMessageKind, SeqStep } from '../umlTool/validation/sequenceValidation.ts';
-import { frameBoxAt, placeSequenceParticipants } from '../umlTool/layout/sequenceLayout/sequencePlacement.ts';
-import { FRAME_PAD, FRAME_PAD_TOP } from '../umlTool/layout/sequenceLayout/sequenceSvg.ts';
+import { frameBoxAt, placeSequenceParticipants } from '../umlTool/rendering/sequence/sequencePlacement.ts';
+import { FRAME_PAD, FRAME_PAD_TOP } from '../umlTool/rendering/sequence/sequenceSvg.ts';
 import { EqEditor } from './EqEditor.tsx';
 import { ManualShell, VIEW_GROW_AT, VIEW_GROW_BY, growView, unionView, viewOfSvg, withViewBox } from './ManualShell.tsx';
 import type { ManualEditor } from './ManualShell.tsx';
@@ -21,7 +21,7 @@ import { saveManualDiagram } from '../diagrams.ts';
 import type { ManualState } from '../diagrams.ts';
 import { sequenceAddMessage, sequenceAddParticipant, sequenceMoveMessage, sequenceRemoveFragment, sequenceRemoveMessage, sequenceRemoveParticipant, sequenceRenameMessage, sequenceRenameParticipant, sequenceRenameSection, sequenceSetFragmentKind, sequenceSetTitle, sequenceWrapSteps } from '../umlTool/editor/updateSource.ts';
 import { useManualSource } from '../useManualSource.ts';
-import { attrNumber } from '../umlTool/layout/shared.ts';
+import { attrNumber } from '../umlTool/rendering/svgTags.ts';
 
 /** 判定「这是拖还是点」的位移阈值：手抖个一两像素不算拖 */
 const TAP_SLOP = 4;

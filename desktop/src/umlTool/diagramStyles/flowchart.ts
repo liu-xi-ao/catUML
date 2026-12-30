@@ -35,16 +35,15 @@ export const FLOWCHART_DEFS = '<defs>'
 export const FLOWCHART_CSS = '<style>text{font-family:SimSun,"宋体",serif}</style>';
 
 /** 四种框各自的填充 */
-export const FLOWCHART_PAINT: Record<'process' | 'terminator' | 'io' | 'decision', string> = {
-    process: `fill:url(#xiao-flow-process);stroke:${FLOWCHART_BORDER.process};stroke-width:${FLOWCHART_BORDER.width}`,
-    terminator: `fill:url(#xiao-flow-term);stroke:${FLOWCHART_BORDER.terminator};stroke-width:${FLOWCHART_BORDER.width}`,
-    io: `fill:url(#xiao-flow-io);stroke:${FLOWCHART_BORDER.io};stroke-width:${FLOWCHART_BORDER.width}`,
-    decision: `fill:url(#${FLOWCHART_DECISION_GRADIENT_ID});stroke:${FLOWCHART_BORDER.decision};stroke-width:${FLOWCHART_BORDER.width}`,
+export const FLOWCHART_PAINT = {
+    process: { fill: 'url(#xiao-flow-process)', stroke: FLOWCHART_BORDER.process, strokeWidth: FLOWCHART_BORDER.width },
+    terminator: { fill: 'url(#xiao-flow-term)', stroke: FLOWCHART_BORDER.terminator, strokeWidth: FLOWCHART_BORDER.width },
+    io: { fill: 'url(#xiao-flow-io)', stroke: FLOWCHART_BORDER.io, strokeWidth: FLOWCHART_BORDER.width },
+    decision: { fill: `url(#${FLOWCHART_DECISION_GRADIENT_ID})`, stroke: FLOWCHART_BORDER.decision, strokeWidth: FLOWCHART_BORDER.width },
 };
 
 /** 开始点：与活动图起始点同一笔；终点牛眼的外圈留白、内点实心 */
-export const FLOWCHART_START_PAINT = `fill:url(#${FLOWCHART_START_GRADIENT_ID});stroke:#0080FF`;
-export const FLOWCHART_RING = { outer: 'fill:#ffffff;stroke:#1F8AC0', inner: 'fill:#1F8AC0;stroke:none' };
+export const FLOWCHART_START_PAINT = { fill: `url(#${FLOWCHART_START_GRADIENT_ID})`, stroke: '#0080FF' };
 
 /** 图里的字与连线：引擎落笔直接引这一组 */
 export const FLOWCHART_INK = '#333';

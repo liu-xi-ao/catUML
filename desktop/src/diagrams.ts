@@ -20,7 +20,7 @@ import type { SequenceModel } from './umlTool/editor/sequenceEditor.ts';
 import { renderDiagram } from './umlTool/render.ts';
 import { frozenStyle, loadStyle, readRouting, readUcLayout } from './umlTool/styleStore.ts';
 import type { StyleValues } from './umlTool/diagramStyles/styleDefs.ts';
-import { fitFragmentContents } from './umlTool/layout/sequenceLayout/sequenceSvg.ts';
+import { fitFragmentContents } from './umlTool/rendering/sequence/sequenceSvg.ts';
 import { XiaoFile, type XiaoEnvelope } from './umlTool/xiaoFile.ts';
 import { findEntry, listIndexEntries, pathKey, removeEntry, writeEntry, type DiagramEntry } from './umlTool/xiaoIndex.ts';
 import { issuesOf } from './umlTool/diagramIssues.ts';

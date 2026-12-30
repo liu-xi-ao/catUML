@@ -13,18 +13,16 @@ type LayoutStages<S, Model, Measured, Placed, Scene> = {
     measure: (model: Model) => Measured;
     place: (measured: Measured) => Placed | Promise<Placed>;
     route: (placed: Placed) => Scene;
-    emitSvg: (scene: Scene) => string;
 };
 
-/** @param stages 图种的五个阶段 @returns 从已校验图源到无标题 SVG 的布局入口 */
+/** @param stages 图种的四个阶段 @returns 从已校验图源到几何场景的布局入口 */
 export function defineLayout<S extends DiagramSpec, Model, Measured, Placed, Scene>(
     stages: LayoutStages<S, Model, Measured, Placed, Scene>,
 ) {
-    return async (spec: S, options: RenderOptions): Promise<string> => {
+    return async (spec: S, options: RenderOptions): Promise<Scene> => {
         const model = stages.prepare(spec, options);
         const measured = stages.measure(model);
         const placed = await stages.place(measured);
-        const scene = stages.route(placed);
-        return stages.emitSvg(scene);
+        return stages.route(placed);
     };
 }

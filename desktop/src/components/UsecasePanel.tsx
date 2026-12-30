@@ -11,7 +11,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { addEdge as addManualEdge, addNode as addManualNode, composeDiagram, nodeExtent, removeEdge, removeNode, renameNode, reverseEdge, setEdgeLabel, setEdgeMark, manualSize, LABEL_DROP } from '../umlTool/editor/usecaseEditor.ts';
 import type { CanvasView, ManualDiagram, ManualEdge, ManualNode, ManualNodeKind } from '../umlTool/editor/usecaseEditor.ts';
-import { applyStyle } from '../umlTool/diagramStyles/styleApply.ts';
+import { applyStyle } from '../umlTool/rendering/styleApply.ts';
 import { EqEditor } from './EqEditor.tsx';
 import { ManualShell, growView, viewOfSvg } from './ManualShell.tsx';
 import type { ManualEditor } from './ManualShell.tsx';

@@ -35,19 +35,19 @@ export const ER_REL_BORDER = { color: '#A7A845', width: 0.45 };
 const ROLES: RoleDef[] = [
     { role: 'bg', label: '画布背景', props: gradFill('#FFFFFF', '底色') },
     { role: 'ent-rect', label: '实体框', props: [
-        ...gradFill('#F4FFFF', '填充', 'se', '#C8FFFF'),
-        { key: 'stroke', label: '边框', type: 'color', def: '#0080FF' },
+        ...gradFill(ER_GRADIENT.from, '填充', 'se', ER_GRADIENT.to),
+        { key: 'stroke', label: '边框', type: 'color', def: ER_STROKE },
         { key: 'strokeWidth', label: '边框粗细', type: 'number', def: 1, min: 0.2, max: 6, step: 0.1, unit: 'px' },
     ] },
     { role: 'attr-ellipse', label: '属性椭圆', props: [
-        ...gradFill('#F4FFFF', '填充', 'se', '#C8FFFF'),
-        { key: 'stroke', label: '描边', type: 'color', def: '#0080FF' },
+        ...gradFill(ER_GRADIENT.from, '填充', 'se', ER_GRADIENT.to),
+        { key: 'stroke', label: '描边', type: 'color', def: ER_STROKE },
         { key: 'strokeWidth', label: '描边粗细', type: 'number', def: 1, min: 0.2, max: 6, step: 0.1, unit: 'px' },
     ] },
     { role: 'rel-diamond', label: '关系菱形', props: [
-        ...gradFill('#FFFFFD', '填充', 'radial', '#FFFFC7'),
-        { key: 'stroke', label: '边框', type: 'color', def: '#A7A845' },
-        { key: 'strokeWidth', label: '边框粗细', type: 'number', def: 0.45, min: 0.1, max: 4, step: 0.05, unit: 'px' },
+        ...gradFill(ER_REL_GRADIENT.from, '填充', 'radial', ER_REL_GRADIENT.to),
+        { key: 'stroke', label: '边框', type: 'color', def: ER_REL_BORDER.color },
+        { key: 'strokeWidth', label: '边框粗细', type: 'number', def: ER_REL_BORDER.width, min: 0.1, max: 4, step: 0.05, unit: 'px' },
     ] },
     { role: 'er-text', label: '文字（实体/属性/关系）', props: textProps('#333333', 15, 'SimSun,"宋体",serif') },
     { role: 'edge', label: '连线', props: lineProps('#333333') },

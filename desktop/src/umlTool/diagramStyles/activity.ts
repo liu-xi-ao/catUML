@@ -31,14 +31,14 @@ export const ACTIVITY_BOX_BORDER = { color: '#45A9D5', width: 0.45 };
 export const ACTIVITY_DIAMOND_BORDER = { color: '#A7A845', width: ACTIVITY_BOX_BORDER.width };
 
 /** 三态各自的填充；终止的牛眼不走渐变 */
-export const ACTIVITY_PAINT: Record<'initial' | 'action' | 'decision', string> = {
-    initial: 'fill:url(#xiao-act-init);stroke:#0080FF',
-    action: `fill:url(#xiao-act-box);stroke:${ACTIVITY_BOX_BORDER.color};stroke-width:${ACTIVITY_BOX_BORDER.width}`,
-    decision: `fill:url(#${ACTIVITY_DECISION_GRADIENT_ID});stroke:${ACTIVITY_DIAMOND_BORDER.color};stroke-width:${ACTIVITY_DIAMOND_BORDER.width}`,
+export const ACTIVITY_PAINT = {
+    initial: { fill: 'url(#xiao-act-init)', stroke: '#0080FF' },
+    action: { fill: 'url(#xiao-act-box)', stroke: ACTIVITY_BOX_BORDER.color, strokeWidth: ACTIVITY_BOX_BORDER.width },
+    decision: { fill: `url(#${ACTIVITY_DECISION_GRADIENT_ID})`, stroke: ACTIVITY_DIAMOND_BORDER.color, strokeWidth: ACTIVITY_DIAMOND_BORDER.width },
 };
 
 /** 牛眼两颗圆：外圈留白描边、内点实心 */
-export const ACTIVITY_RING = { outer: 'fill:#ffffff;stroke:#1F8AC0', inner: 'fill:#1F8AC0;stroke:none' };
+export const ACTIVITY_RING = { outer: { fill: '#ffffff', stroke: '#1F8AC0' }, inner: { fill: '#1F8AC0', stroke: 'none' } };
 
 /** 图里的字、连线、泳道头带与泳道边：引擎落笔直接引这一组 */
 export const ACTIVITY_INK = '#333';

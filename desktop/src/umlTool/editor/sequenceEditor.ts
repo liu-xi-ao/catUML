@@ -12,12 +12,13 @@
 import { FRAGMENT_RULE, sequenceStepsOf } from '../validation/sequenceValidation.ts';
 import type { SeqFragmentKind, SeqFrameMove, SeqFrameOffsets, SeqMessageKind, SeqParticipantKind, SeqSchema, SeqStep } from '../validation/sequenceValidation.ts';
 import { LIFELINE_TAIL } from '../constants.ts';
-import { applyFragmentFrames, bottomLifelines, placeSequenceParticipants } from '../layout/sequenceLayout/sequencePlacement.ts';
+import { applyFragmentFrames, bottomLifelines, placeSequenceParticipants } from '../rendering/sequence/sequencePlacement.ts';
 import { drawFreeFrames, drawManualActivations, fitFreeFrames, hideAutoActivations, markActivationClaims,
-    markMessageShifts, svgMarksOf } from '../layout/sequenceLayout/sequenceSvg.ts';
-import { layoutMessageRows, renderSequenceModel } from '../layout/sequenceLayout/main.ts';
+    markMessageShifts, svgMarksOf } from '../rendering/sequence/sequenceSvg.ts';
+import { layoutMessageRows } from '../layout/sequenceLayout/main.ts';
+import { renderSequenceModel } from '../rendering/sequence/main.ts';
 import { applyDiagramTitle } from '../render.ts';
-import { applyStyle } from '../diagramStyles/styleApply.ts';
+import { applyStyle } from '../rendering/styleApply.ts';
 import type { StyleValues } from '../diagramStyles/styleDefs.ts';
 
 /** 手工加的激活条：图上唯一的 id、贴在谁的命线上、上下沿（画布用户单位）、叠着时向右错开多少。
@@ -293,7 +294,7 @@ export function extractSequenceModel(spec: SeqSchema, input: unknown, svg?: stri
  */
 export async function composeSequenceSvg(model: SequenceModel, styleKind: string, style: StyleValues): Promise<string> {
     /* 手写布局一次排完（消息的 quiet/dy 都由布局照模型落） */
-    const laidOut = applyDiagramTitle(renderSequenceModel(model), model.title);
+    const laidOut = applyDiagramTitle(renderSequenceModel({ ...model, style }), model.title);
     /* 已被认领成手工条的那些自动条：自动那层摘掉，改由 drawManualActivations 画 */
     const svg = drawFreeFrames(hideAutoActivations(laidOut, model.hiddenActivations), model.frames);
 

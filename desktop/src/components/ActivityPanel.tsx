@@ -26,7 +26,7 @@ import {
 import type { EditModel } from '../umlTool/editor/activityEditor.ts';
 import type { ActKind, ActPoint, ActRect } from '../umlTool/diagramStyles/act.ts';
 import { applyDiagramTitle } from '../umlTool/render.ts';
-import { applyStyle } from '../umlTool/diagramStyles/styleApply.ts';
+import { applyStyle } from '../umlTool/rendering/styleApply.ts';
 import { EqEditor } from './EqEditor.tsx';
 import { ManualShell, VIEW_GROW_AT, growView, viewOfSvg } from './ManualShell.tsx';
 import type { ManualEditor } from './ManualShell.tsx';

@@ -42,20 +42,19 @@ const relationProps = (kind: ClassRelationKind): PropDef[] =>
     lineProps(CLASS_RELATIONS[kind].color).map(p =>
         p.key === 'dash' ? { ...p, def: CLASS_RELATIONS[kind].dash ? 'dashed' : 'solid' } as PropDef : p);
 
+function boxProps({ grad, border }: typeof CLASS_STYLE.cls): PropDef[] {
+    return [
+        ...gradFill(grad.from, '填充', 'se', grad.to),
+        { key: 'stroke', label: '边框', type: 'color', def: border },
+        { key: 'strokeWidth', label: '边框粗细', type: 'number', def: CLASS_STYLE.border, min: 0.1, max: 4, step: 0.1, unit: 'px' },
+        { key: 'radius', label: '圆角', type: 'number', def: 0, min: 0, max: 24, step: 1, unit: 'px' },
+    ];
+}
+
 const ROLES: RoleDef[] = [
     { role: 'bg', label: '画布背景', props: gradFill('#FFFFFF', '底色') },
-    { role: 'cls-box', label: '类框', props: [
-        ...gradFill('#FDFEFF', '填充', 'se', '#B1E5FF'),
-        { key: 'stroke', label: '边框', type: 'color', def: '#54AAFF' },
-        { key: 'strokeWidth', label: '边框粗细', type: 'number', def: 0.4, min: 0.1, max: 4, step: 0.1, unit: 'px' },
-        { key: 'radius', label: '圆角', type: 'number', def: 0, min: 0, max: 24, step: 1, unit: 'px' },
-    ] },
-    { role: 'iface-box', label: '接口框', props: [
-        ...gradFill('#FEFEFF', '填充', 'se', '#D1D1FF'),
-        { key: 'stroke', label: '边框', type: 'color', def: '#B0B0FF' },
-        { key: 'strokeWidth', label: '边框粗细', type: 'number', def: 0.4, min: 0.1, max: 4, step: 0.1, unit: 'px' },
-        { key: 'radius', label: '圆角', type: 'number', def: 0, min: 0, max: 24, step: 1, unit: 'px' },
-    ] },
+    { role: 'cls-box', label: '类框', props: boxProps(CLASS_STYLE.cls) },
+    { role: 'iface-box', label: '接口框', props: boxProps(CLASS_STYLE.iface) },
     { role: 'cls-text', label: '类名与成员', props: textProps('#333333', 15, 'SimSun,"宋体",serif') },
     { role: 'rel-gen', label: '泛化线（实线空心三角）', props: relationProps('generalize') },
     { role: 'rel-impl', label: '实现线（虚线空心三角）', props: relationProps('implement') },

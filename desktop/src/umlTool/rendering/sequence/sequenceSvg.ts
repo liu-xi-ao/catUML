@@ -3,20 +3,13 @@
  * 一条链子：人形/图标 → 对象框与生命线 → 消息与箭头 → 片段框 → 激活条 → 规则表。
  */
 
-import { ACTOR_BOX, ACTOR_BOX_BLOCK, ACTOR_BOX_HEIGHT, ACTOR_BOX_INSET, ACTOR_STICK_PATH, ACTOR_STICK_PLACE,
-    ARROW_HEADS, CONTROL_GROUP, DIAGRAM_FONT, FRAGMENT_FRAME, FRAGMENT_LABEL, FRAGMENT_LABEL_TEXT, FRAGMENT_RECT, FRAGMENT_SPREAD,
-    FRAGMENT_TITLE, FRAGMENT_TITLE_GAP, LIFELINE, LIFELINE_BOTTOM_GAP, MAN_FEET_PER_R, MAN_GROUP_OPEN, MAN_HEAD,
-    MAN_LINE, MESSAGE_EVENT, MESSAGE_LINE, MESSAGE_TEXT_BLOCK, MESSAGE_WITH_LABEL,
-    PARTICIPANT_GROUP, PARTICIPANT_TEXT, ROBUSTNESS_ARROW_ANGLE, ROBUSTNESS_ARROW_SCALE, ROBUSTNESS_BAR_GAP,
-    ROBUSTNESS_BAR_SPAN, ROBUSTNESS_CENTER_DROP, ROBUSTNESS_GROUP, ROBUSTNESS_LABEL, ROBUSTNESS_LINE_STEP,
-    ROBUSTNESS_RADIUS, ROBUSTNESS_SHAPE_CLASS, ROBUSTNESS_TEXT_GAP, SEQUENCE_OBJECTS, SELF_LABEL_GAP, SELF_LABEL_GLYPH,
-    SELF_LABEL_SPAN_OFF, SELF_MESSAGE_D, STICK_SPAN, STICK_TOP, TITLE_FONT, TSPAN_DY, TSPAN_X } from '../../constants.ts';
-import { ACTOR_BOX_FILL, ACTOR_BOX_STROKE, ACTOR_LIFELINE_INK, ACTIVATION_FILL, ACTIVATION_STROKE, ACTIVATION_WIDTH,
-    ARROW_BASE, ARROW_HEAD_SHAPES, ARROW_HEIGHT, ARROW_MARKER_ATTRS, ARROW_V, FRAGMENT_SEAM_DASH, FRAGMENT_SEAM_STROKE,
-    FRAGMENT_SEAM_WIDTH, FRAGMENT_STROKE, MESSAGE_INK, OBJECT_LIFELINE_INK, ROBUSTNESS_BOWL_INK, ROBUSTNESS_LINE_INK,
-    SEQUENCE_ACTOR_INK, THIN_STROKE } from '../../diagramStyles/sequence.ts';
-import { afterSvgOpen, attrNumber, attrText, groupEnd, round, setAttr, svgId, withAttr, withInlineStyle } from '../shared.ts';
+import { ACTOR_STICK_PATH, DIAGRAM_FONT, MAN_FEET_PER_R, SEQUENCE_BOX_HEIGHT, SEQUENCE_OBJECTS, TITLE_FONT } from '../../constants.ts';
+import { activationInk, arrow, fragmentInk, iconInk, lifelineInk, messageInk, participantInk } from '../../diagramStyles/sequence.ts';
+import { actor, bce, fragment, lifeline, message, participant } from './marks.ts';
+import { afterSvgOpen, attrNumber, attrText, groupEnd, setAttr, svgId, withAttr, withInlineStyle } from '../svgTags.ts';
+import { round } from '../../layout/shared.ts';
 import { esc } from '../../svgEscape.ts';
+import { Activation } from './shapes.ts';
 import { resizeFragmentFrame } from './sequencePlacement.ts';
 import type { SeqFramePlacement } from './sequencePlacement.ts';
 import type { SeqActivation, SeqActivationHide, SeqFrameLine, SeqFreeFrame } from '../../editor/sequenceEditor.ts';
@@ -46,8 +39,7 @@ export function styleSequence(svg: string): string {
 /**
  * 第一道：手写布局画的那个人形换成自家火柴人（与用例图那支同一份图形）。
  *
- * 占位人形是一个 `<g class="actor-man actor-top|actor-bottom">`，里面四条 `<line>`
- * （躯干、双臂、两腿）、一颗 `<circle>`（头），**标签是同一个组里的兄弟节点**。几何全从那颗头上量：
+ * 占位人形组里有一颗 `<circle>`（头），旧图还有四条 `<line>`，标签是同组的兄弟节点。几何全从头上量：
  * 头心 `cy`、头半径 `r`，于是它占的地上沿 `cy-r`、下沿 `cy+50r/15`——两个端点正好是手写布局
  * 自己认的字形上下沿，所以不分 classic / neo 两种画法都对。自家火柴人（63 高）等比缩进这块地，
  * 既不会伸出去压生命线，也不会缩成一颗小蚂蚁。
@@ -59,7 +51,7 @@ export function styleSequence(svg: string): string {
  * @returns 参与者已是自家火柴人的 SVG；没有 actor 参与者时原样返回
  */
 function swapActorMen(svg: string): string {
-    let open = svg.indexOf(MAN_GROUP_OPEN);
+    let open = svg.indexOf(actor.open);
     if (open < 0) return svg;
 
     let cursor = 0;
@@ -70,7 +62,7 @@ function swapActorMen(svg: string): string {
         if (end < 0) return svg;
         out += svg.slice(cursor, open) + manToStick(svg.slice(open, end));
         cursor = end;
-        open = svg.indexOf(MAN_GROUP_OPEN, cursor);
+        open = svg.indexOf(actor.open, cursor);
     }
     return out + svg.slice(cursor);
 }
@@ -81,16 +73,16 @@ function swapActorMen(svg: string): string {
  * @returns 换好的组；认不出那颗头（没有 <circle> 或属性不全）时原样返回
  */
 function manToStick(group: string): string {
-    const head = MAN_HEAD.exec(group)?.[1] ?? '';
+    const head = actor.head.exec(group)?.[1] ?? '';
     const cx = attrNumber(head, 'cx'), cy = attrNumber(head, 'cy'), r = attrNumber(head, 'r');
     if (cx === null || cy === null || r === null) return group;
 
     /* 那块地：上沿在头上面一个半径，下沿在头心往下 50/15 个半径（手写布局自己的比例） */
     const top = cy - r;
-    const scale = round((r * (1 + MAN_FEET_PER_R)) / STICK_SPAN);
-    const stick = `<path class="xiao-actor-stick" transform="translate(${round(cx)} ${round(top + -STICK_TOP * scale)}) scale(${scale})" style="${manInk(scale)}" d="${ACTOR_STICK_PATH}"></path>`;
+    const scale = round((r * (1 + MAN_FEET_PER_R)) / actor.span);
+    const stick = `<path class="xiao-actor-stick" transform="translate(${round(cx)} ${round(top - actor.top * scale)}) scale(${scale})" style="${manInk(scale)}" d="${ACTOR_STICK_PATH}"></path>`;
 
-    const body = group.replace(MAN_LINE, '').replace(MAN_HEAD, '');
+    const body = group.replace(actor.line, '').replace(actor.head, '');
     const tagEnd = body.indexOf('>') + 1;
     return body.slice(0, tagEnd) + stick + body.slice(tagEnd);
 }
@@ -104,7 +96,8 @@ function manToStick(group: string): string {
  */
 function manInk(scale: number): string {
     /* 线宽写在缩放前的坐标系里，缩完才是与用例图那支齐平的 2px */
-    return `fill:${SEQUENCE_ACTOR_INK.fill} !important;stroke:${SEQUENCE_ACTOR_INK.stroke} !important;stroke-width:${round(2 / scale)} !important`;
+    const { fill, stroke } = participantInk.actor;
+    return `fill:${fill} !important;stroke:${stroke} !important;stroke-width:${round(2 / scale)} !important`;
 }
 
 /**
@@ -127,7 +120,7 @@ function manInk(scale: number): string {
 function swapRobustnessIcons(svg: string): string {
     const center = stickCenterY(svg);
     let out = '', cursor = 0;
-    for (const m of svg.matchAll(PARTICIPANT_GROUP)) {
+    for (const m of svg.matchAll(participant.group)) {
         const to = groupEnd(svg, m.index);
         if (to < 0) continue;
         const group = svg.slice(m.index, to);
@@ -141,15 +134,15 @@ function swapRobustnessIcons(svg: string): string {
 }
 
 /**
- * 自家火柴人立在哪个高度上：本体在那支笔自己的坐标系里从 STICK_TOP 占到脚尖，中心就是两头的中点，
+ * 自家火柴人立在哪个高度上：本体在那支笔自己的坐标系里从头顶占到脚尖，中心就是两头的中点，
  * 乘上缩放、再加上 `translate` 落下的那个头顶点。图标那颗圆照这条线对齐。
  * @param svg 已换过火柴人的 SVG
  * @returns 人形本体的中心纵坐标；图里一个人形都没有时为 null（调用方退回常数）
  */
 function stickCenterY(svg: string): number | null {
-    const place = ACTOR_STICK_PLACE.exec(svg);
+    const place = actor.place.exec(svg);
     if (!place) return null;
-    return Number(place[2]) + (STICK_TOP + STICK_SPAN / 2) * Number(place[3]);
+    return Number(place[2]) + (actor.top + actor.span / 2) * Number(place[3]);
 }
 
 /**
@@ -159,14 +152,15 @@ function stickCenterY(svg: string): number | null {
  * @returns 换好的组；认不出刻板印象或方框几何时原样返回
  */
 function robustnessToIcon(group: string, center: number | null): string {
-    const kind = ROBUSTNESS_LABEL.exec(group)?.[1] as RobustnessKind | undefined;
-    const box = group.match(ACTOR_BOX_BLOCK)?.[0] ?? '';
+    const kind = bce.label.exec(group)?.[1];
+    if (kind !== 'Boundary' && kind !== 'Control' && kind !== 'Entity') return group;
+    const box = group.match(participant.block)?.[0] ?? '';
     const x = attrNumber(box, 'x'), width = attrNumber(box, 'width'), top = attrNumber(box, 'y');
-    const cy = center ?? (top === null ? null : top + ROBUSTNESS_CENTER_DROP);
-    if (!kind || x === null || width === null || cy === null) return group;
+    const cy = center ?? (top === null ? null : top + bce.centerDrop);
+    if (x === null || width === null || cy === null) return group;
 
     const glyph = robustnessGlyph(kind, x + width / 2, cy);
-    const body = placeIconLabels(group.replace(ACTOR_BOX_BLOCK, ''), cy + ROBUSTNESS_RADIUS + ROBUSTNESS_TEXT_GAP);
+    const body = placeIconLabels(group.replace(participant.block, ''), cy + bce.radius + bce.textGap);
     const at = body.indexOf('>') + 1;
     return setAttr(body.slice(0, at), 'data-robustness', kind) + glyph + body.slice(at);
 }
@@ -179,8 +173,7 @@ function robustnessToIcon(group: string, center: number | null): string {
  */
 function placeIconLabels(group: string, firstLine: number): string {
     let line = 0;
-    return group.replace(PARTICIPANT_TEXT, tag =>
-        placeIconLine(tag, firstLine + ROBUSTNESS_LINE_STEP * line++));
+    return group.replace(participant.text, tag => placeIconLine(tag, firstLine + bce.lineStep * line++));
 }
 
 /**
@@ -190,7 +183,7 @@ function placeIconLabels(group: string, firstLine: number): string {
  */
 function placeIconLine(tag: string, y: number): string {
     if (attrNumber(tag, 'y') === null) return tag;
-    return withAttr(tag, 'y', y).replace(TSPAN_DY, '$1dy="0"');
+    return withAttr(tag, 'y', y).replace(participant.dy, '$1dy="0"');
 }
 
 /**
@@ -206,8 +199,8 @@ function robustnessGlyph(kind: RobustnessKind, cx: number, cy: number): string {
     if (kind === 'Control') return bowl + robustnessRidingArrow(cx, cy);
 
     /* 实体类：底下一道横笔，正切在圆的下沿上 */
-    const r = ROBUSTNESS_RADIUS;
-    return bowl + `<path class="${ROBUSTNESS_SHAPE_CLASS}" style="${ROBUSTNESS_LINE_INK}" ` +
+    const r = bce.radius;
+    return bowl + `<path class="${bce.shape}" style="${iconInk.line}" ` +
         `d="M ${round(cx - r)} ${round(cy + r)} H ${round(cx + r)}"></path>`;
 }
 
@@ -217,8 +210,8 @@ function robustnessGlyph(kind: RobustnessKind, cx: number, cy: number): string {
  * @returns 那颗圆的 markup
  */
 function robustnessBowl(cx: number, cy: number): string {
-    return `<circle class="${ROBUSTNESS_SHAPE_CLASS}" cx="${round(cx)}" cy="${round(cy)}" ` +
-        `r="${ROBUSTNESS_RADIUS}" style="${ROBUSTNESS_BOWL_INK}"></circle>`;
+    return `<circle class="${bce.shape}" cx="${round(cx)}" cy="${round(cy)}" ` +
+        `r="${bce.radius}" style="${iconInk.bowl}"></circle>`;
 }
 
 /**
@@ -227,11 +220,11 @@ function robustnessBowl(cx: number, cy: number): string {
  * @returns 那两笔（合成一条 path 的两段）
  */
 function robustnessBar(cx: number, cy: number): string {
-    const bar = cx - ROBUSTNESS_RADIUS - ROBUSTNESS_BAR_GAP;
-    const half = round(ROBUSTNESS_RADIUS * ROBUSTNESS_BAR_SPAN);
-    return `<path class="${ROBUSTNESS_SHAPE_CLASS}" style="${ROBUSTNESS_LINE_INK}" ` +
+    const bar = cx - bce.radius - bce.barGap;
+    const half = round(bce.radius * bce.barSpan);
+    return `<path class="${bce.shape}" style="${iconInk.line}" ` +
         `d="M ${round(bar)} ${round(cy - half)} V ${round(cy + half)} M ${round(bar)} ${round(cy)} ` +
-        `H ${round(cx - ROBUSTNESS_RADIUS)}"></path>`;
+        `H ${round(cx - bce.radius)}"></path>`;
 }
 
 /**
@@ -242,13 +235,12 @@ function robustnessBar(cx: number, cy: number): string {
  * @returns 那支箭头的 markup（底下的圆由 robustnessBowl 铺）
  */
 function robustnessRidingArrow(cx: number, cy: number): string {
-    const [ax, ay] = onCircle(cx, cy, ROBUSTNESS_RADIUS, ROBUSTNESS_ARROW_ANGLE);
-    /* 切向那一头：ARROW_V 的尖在本地 +x 上，把 +x 转到逆时针那头（SVG 的 rotate 正角是顺时针，故取负）；
-       再退回半步，让箭头的**中点**（本地 ARROW_HEIGHT/2 处）落在圆周上 */
-    const angle = -(ROBUSTNESS_ARROW_ANGLE + 90);
-    return `<path class="${ROBUSTNESS_SHAPE_CLASS}" style="${ROBUSTNESS_LINE_INK}" ` +
-        `transform="translate(${round(ax)} ${round(ay)}) rotate(${round(angle)}) scale(${ROBUSTNESS_ARROW_SCALE}) ` +
-        `translate(${-ARROW_HEIGHT / 2} ${-ARROW_BASE / 2})" d="${ARROW_V}"></path>`;
+    const [ax, ay] = onCircle(cx, cy, bce.radius, bce.arrowAngle);
+    /* 沿逆时针切向旋转，再退半步让箭头中点落在圆周上。 */
+    const angle = -(bce.arrowAngle + 90);
+    return `<path class="${bce.shape}" style="${iconInk.line}" ` +
+        `transform="translate(${round(ax)} ${round(ay)}) rotate(${round(angle)}) scale(${bce.arrowScale}) ` +
+        `translate(${-arrow.height / 2} ${-arrow.base / 2})" d="${arrow.open}"></path>`;
 }
 
 /**
@@ -262,8 +254,7 @@ function onCircle(cx: number, cy: number, r: number, deg: number): [number, numb
 }
 
 /**
- * 第二道：对象框收小一档的几何——围着框自己的中心收（宽度两头各让 ACTOR_BOX_INSET、高度收到
- * ACTOR_BOX_HEIGHT），所以框里那行字（手写布局画在框心上）不用动、也不会跟着变细。
+ * 第二道：对象框围着自己的中心收至标准高度，框心上的字不动。
  * 框底下接着生命线，线那一头得跟着挪到新的边沿：上排的框看下沿（y1），图底那排看上沿（y2）。
  * 生命线的下端也在这道拉回真底：手写布局把它写死成 2e3，图一高过 2000 线就半空断掉。
  * @param svg 已过 swapActorMen 的 SVG
@@ -272,22 +263,22 @@ function onCircle(cx: number, cy: number, r: number, deg: number): [number, numb
 function shrinkActorBoxes(svg: string): string {
     /* name → 这张框接着生命线的那一头（属性名 + 新的坐标）；人形没有框，不在册 */
     const anchors = new Map<string, [string, number]>();
-    const resized = svg.replace(ACTOR_BOX, tag => {
+    const resized = svg.replace(participant.box, tag => {
         const x = attrNumber(tag, 'x'), y = attrNumber(tag, 'y');
         const w = attrNumber(tag, 'width'), h = attrNumber(tag, 'height');
         if (x === null || y === null || w === null || h === null) return tag;
 
         /* 比目标还矮的框不动它；收完记下新的上下沿，供生命线对回来 */
-        const height = Math.min(h, ACTOR_BOX_HEIGHT);
+        const height = Math.min(h, SEQUENCE_BOX_HEIGHT);
         const top = round(y + (h - height) / 2);
         anchors.set(attrText(tag, 'name'),
             attrText(tag, 'class').includes('actor-bottom') ? ['y2', top] : ['y1', round(top + height)]);
-        return withAttr(withAttr(withAttr(withAttr(tag, 'x', x + ACTOR_BOX_INSET),
-            'y', top), 'width', w - 2 * ACTOR_BOX_INSET), 'height', height);
+        return withAttr(withAttr(withAttr(withAttr(tag, 'x', x + participant.inset),
+            'y', top), 'width', w - 2 * participant.inset), 'height', height);
     });
 
     const floor = diagramBottom(resized);
-    return resized.replace(LIFELINE, tag => {
+    return resized.replace(lifeline.line, tag => {
         const anchor = anchors.get(attrText(tag, 'name'));
         const tethered = anchor ? withAttr(tag, ...anchor) : tag;
         /* 短图原值（2000）本就在底外，不动它——没断过的图一个字节不差 */
@@ -308,19 +299,10 @@ function styleActorBoxes(svg: string): string {
     const id = svgId(svg);
     if (!id) return svg;
     /* 圆角是 rect 上的 rx/ry 两个属性，抹掉即是方角 */
-    const squared = svg.replace(ACTOR_BOX, tag => withInlineStyle(tag.replace(/\s(?:rx|ry)="[^"]*"/g, ''),
-        rectInk(id, 'actor-fill', ACTOR_BOX_STROKE)));
-    return withDiagonalFill(squared, id, 'actor-fill', ACTOR_BOX_FILL);
-}
-
-/**
- * 一块矩形那两笔写成一条行内 style：底色交给注入的那份渐变，描边各是各的色、一样细
- * @param id 根 svg 的 id——渐变 defs 就挂在它的名字下 @param fill 渐变的名字 @param stroke 描边的色
- * @returns 可直接进 style="…" 的声明串
- */
-function rectInk(id: string, fill: string, stroke: string): string {
-    return `fill:url(#${id}-${fill}) !important;stroke:${stroke} !important;` +
-        `stroke-width:${THIN_STROKE} !important`;
+    const { stroke, width, fill } = participantInk.box;
+    const ink = `fill:url(#${id}-actor-fill) !important;stroke:${stroke} !important;stroke-width:${width} !important`;
+    const squared = svg.replace(participant.box, tag => withInlineStyle(tag.replace(/\s(?:rx|ry)="[^"]*"/g, ''), ink));
+    return withDiagonalFill(squared, id, 'actor-fill', fill);
 }
 
 /**
@@ -342,10 +324,10 @@ function withDiagonalFill(svg: string, id: string, name: string, fill: { from: s
  * @returns 生命线换过线型的 SVG
  */
 function styleLifelines(svg: string): string {
-    /* 哪些名字是人：人形组的 name 就是它的参与者 id（组的样子与 MAN_GROUP_OPEN 同一个） */
+    /* 人形组的 name 就是它的参与者 id。 */
     const men = new Set([...svg.matchAll(/<g class="actor-man actor-[^"]*"[^>]*>/g)].map(g => attrText(g[0], 'name')));
-    return svg.replace(LIFELINE, tag => withInlineStyle(
-        tag, men.has(attrText(tag, 'name')) ? ACTOR_LIFELINE_INK : OBJECT_LIFELINE_INK));
+    return svg.replace(lifeline.line, tag => withInlineStyle(
+        tag, men.has(attrText(tag, 'name')) ? lifelineInk.actor : lifelineInk.object));
 }
 
 /**
@@ -356,15 +338,15 @@ function styleLifelines(svg: string): string {
  * @returns 消息样式与标签就位后的 SVG
  */
 function styleMessages(svg: string): string {
-    const lines = svg.replace(MESSAGE_LINE, tag => withInlineStyle(tag,
-        `stroke:${MESSAGE_INK} !important;stroke-width:${THIN_STROKE} !important`));
+    const lines = svg.replace(message.line, tag => withInlineStyle(tag,
+        `stroke:${messageInk.stroke} !important;stroke-width:${messageInk.width} !important`));
 
     /* 自己画的那两支头：底边摆在锚点这一侧、尖朝外，refX 定它落在锚点的哪一头（实心那支退开一档）；
        开口那支只有两条腰，跟上自己那身描边（不封底，规则表那身填色会把开口糊死） */
-    const heads = lines.replace(ARROW_HEADS, (_m, marker: string, kind: string, pathHead: string, pathTail: string) => {
-        const shape = ARROW_HEAD_SHAPES[kind]!;
+    const heads = lines.replace(message.arrows, (_m, marker: string, kind: string, pathHead: string, pathTail: string) => {
+        const shape = arrow.heads[kind];
         const head = pathHead + shape.d + pathTail;
-        const posed = ARROW_MARKER_ATTRS.reduce((tag, [name, value]) => setAttr(tag, name, value), marker);
+        const posed = arrow.markerAttrs.reduce((tag, [name, value]) => setAttr(tag, name, value), marker);
         return setAttr(posed, 'refX', shape.refX) + (shape.paint ? setAttr(head, 'style', shape.paint) : head);
     });
 
@@ -373,7 +355,7 @@ function styleMessages(svg: string): string {
 
 /**
  * 第五道之二（接在挪字之后）：自调用那行字从生命线头顶挪到折线**竖着那一段的右边**——
- * 哪行字归哪条线照旧记号排出的一前一后认（见 MESSAGE_WITH_LABEL），
+ * 哪行字归哪条线照旧记号排出的一前一后认（见 message.withLabel），
  * 所以得往前带一格走：那行字先扣着不落笔，看见它后头那条线再决定摆哪儿。
  * 一行写不下就按这一格的字数切开换行（见 splitSelfLabel、stripSpan），切完上下围着折线中线摊开。
  * 字挪到右边会比原来往右去一截，而画布是按「字居中摆在生命线头顶」量的，不够就往右让宽。
@@ -383,12 +365,12 @@ function styleMessages(svg: string): string {
 function placeSelfMessageLabels(svg: string): string {
     const order = lifelineOrder(svg), legs = messageLegs(svg), right = diagramRight(svg);
     let out = '', cursor = 0, label = '', over = 0;
-    for (const m of svg.matchAll(MESSAGE_WITH_LABEL)) {
+    for (const m of svg.matchAll(message.withLabel)) {
         out += svg.slice(cursor, m.index);
         cursor = m.index + m[0].length;
         if (m[0].startsWith('<text')) { label = m[0]; continue; }
 
-        const fold = SELF_MESSAGE_D.exec(attrText(m[0], 'd'));
+        const fold = message.fold.exec(attrText(m[0], 'd'));
         if (fold) {
             const rows = splitSelfLabel(labelText(label), stripSpan(legs, order, attrText(m[0], 'data-from')));
             const placed = besideSelfLine(label, fold, rows);
@@ -417,7 +399,7 @@ function placeSelfMessageLabels(svg: string): string {
 function besideSelfLine(tag: string, fold: RegExpExecArray, rows: string[]): string {
     if (!tag) return tag;
 
-    const x = round(Number(fold[3]) + SELF_LABEL_GAP);
+    const x = round(Number(fold[3]) + message.labelGap);
     const lift = (rows.length - 1) / 2;
     const attrs: [string, string | number][] = [
         ['x', x], ['y', round((Number(fold[2]) + Number(fold[4])) / 2)],
@@ -440,7 +422,7 @@ function stripSpan(legs: MessageLeg[], order: string[], self: string): number {
     if (!next) return 0;
 
     const span = legs.filter(leg => (leg.from === self && leg.to === next) || (leg.from === next && leg.to === self))
-        .reduce((max, leg) => Math.max(max, leg.len), 0) - SELF_LABEL_SPAN_OFF;
+        .reduce((max, leg) => Math.max(max, leg.len), 0) - message.spanOffset;
     return span > 1 ? span : 0;
 }
 
@@ -464,7 +446,7 @@ function splitSelfLabel(text: string, span: number): string[] {
  * @returns 参与者 id，从左到右
  */
 function lifelineOrder(svg: string): string[] {
-    const lifelines = [...svg.matchAll(LIFELINE)]
+    const lifelines = [...svg.matchAll(lifeline.line)]
         .map(m => ({ x: attrNumber(m[0], 'x1') ?? 0, name: attrText(m[0], 'name') }));
     return lifelines.sort((a, b) => a.x - b.x).map(line => line.name);
 }
@@ -477,7 +459,7 @@ function lifelineOrder(svg: string): string[] {
 function messageLegs(svg: string): MessageLeg[] {
     const legs: MessageLeg[] = [];
     let label = '';
-    for (const m of svg.matchAll(MESSAGE_WITH_LABEL)) {
+    for (const m of svg.matchAll(message.withLabel)) {
         if (m[0].startsWith('<text')) { label = m[0]; continue; }
 
         const from = attrText(m[0], 'data-from'), to = attrText(m[0], 'data-to');
@@ -498,7 +480,7 @@ function labelText(tag: string): string {
  */
 function rowsWidth(rows: string[]): number {
     return rows.reduce((w, row) => Math.max(w, [...row].reduce((sum, ch) =>
-        sum + (ch.charCodeAt(0) > 0x2E80 ? SELF_LABEL_GLYPH : SELF_LABEL_GLYPH / 2), 0)), 0);
+        sum + (ch.charCodeAt(0) > 0x2E80 ? message.glyph : message.glyph / 2), 0)), 0);
 }
 
 /** 整张图的右沿：viewBox 的 x 加宽 */
@@ -510,7 +492,7 @@ function diagramRight(svg: string): number {
 /** 整张图的逻辑底收一档留白：生命线的下端拉到这儿（与 diagramRight 同一个手法，一横一纵） */
 function diagramBottom(svg: string): number {
     const vb = /viewBox="([-\d.]+) ([-\d.]+) ([-\d.]+) ([-\d.]+)"/.exec(svg);
-    return vb ? round(Number(vb[2]) + Number(vb[4]) - LIFELINE_BOTTOM_GAP) : 2000;
+    return vb ? round(Number(vb[2]) + Number(vb[4]) - lifeline.bottomGap) : lifeline.end;
 }
 
 /**
@@ -535,14 +517,11 @@ function widenRight(svg: string, over: number): string {
  * @returns 片段框、分隔线与角标换过色的 SVG
  */
 function styleFragments(svg: string): string {
-    const frame = `stroke:${FRAGMENT_STROKE} !important;stroke-dasharray:none !important`;
-    const seam = `stroke:${FRAGMENT_SEAM_STROKE} !important;stroke-width:${FRAGMENT_SEAM_WIDTH} !important;` +
-        `stroke-dasharray:${FRAGMENT_SEAM_DASH} !important`;
-    return svg.replace(FRAGMENT_FRAME, tag =>
-        withInlineStyle(tag, tag.includes('stroke-dasharray') ? seam : frame))
-        .replace(FRAGMENT_LABEL, tag =>
+    return svg.replace(fragment.frame, tag =>
+        withInlineStyle(tag, tag.includes('stroke-dasharray') ? fragmentInk.seam : fragmentInk.frame))
+        .replace(fragment.label, tag =>
             /* 角标那块白底也不写死：补上 xiao-hollow 让 applyStyle 换成画布底色（产物常只靠主题 CSS 上色） */
-            withInlineStyle(withClass(tag, 'xiao-hollow'), `stroke:${FRAGMENT_STROKE} !important;filter:none !important`));
+            withInlineStyle(withClass(tag, 'xiao-hollow'), fragmentInk.card));
 }
 
 /** 开标签的 class 名单里添一枚（有 class 并进名单、没有新开一份）：给角标这类标空心记号用 */
@@ -561,13 +540,13 @@ function withClass(tag: string, name: string): string {
  */
 function fitFragments(svg: string): string {
     let out = '', cursor = 0;
-    for (const m of svg.matchAll(CONTROL_GROUP)) {
+    for (const m of svg.matchAll(fragment.group)) {
         const to = groupEnd(svg, m.index);
         if (to < 0) continue;
         out += svg.slice(cursor, m.index) + fitGroup(svg.slice(m.index, to));
         cursor = to;
     }
-    return (out + svg.slice(cursor)).replace(FRAGMENT_RECT, widenRect).replace(FRAGMENT_TITLE, unwrapTitle);
+    return (out + svg.slice(cursor)).replace(fragment.rect, widenRect).replace(fragment.title, unwrapTitle);
 }
 
 /**
@@ -577,16 +556,16 @@ function fitFragments(svg: string): string {
  */
 export function fitFragmentContents(svg: string): string {
     /* 这两条只认前缀：这一手正常跑在织样式之前，但也容得下已经织过样式的存盘 SVG */
-    const messages = [...svg.matchAll(/<(?:line|path)\b[^>]*\bclass="messageLine[01](?: [^"]*)?"[^>]*>/g)].map(match => ({
+    const messages = [...svg.matchAll(message.line)].map(match => ({
         from: attrText(match[0], 'from'),
         to: attrText(match[0], 'to'),
         ends: messagePoints(match[0]),
     }));
-    const labels = [...svg.matchAll(/<text\b[^>]*\bclass="messageText(?: [^"]*)?"[^>]*>[\s\S]*?<\/text>/g)].map(match => match[0]);
+    const labels = [...svg.matchAll(message.text)].map(match => match[0]);
     const boxes: { x1: number; y1: number; x2: number; y2: number }[] = [];
 
     let cursor = 0, out = '';
-    for (const match of svg.matchAll(CONTROL_GROUP)) {
+    for (const match of svg.matchAll(fragment.group)) {
         const end = groupEnd(svg, match.index);
         if (end < 0) continue;
         const group = svg.slice(match.index, end);
@@ -638,7 +617,7 @@ function fitBackground(svg: string): string {
 /** @param group 片段组 @returns 四条框线与各段分界线的外接框；认不出给 null */
 function fragmentBoxOf(group: string): { x1: number; y1: number; x2: number; y2: number } | null {
     let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
-    for (const line of group.matchAll(/<line\b[^>]*\bclass="loopLine[^"]*"[^>]*>/g)) {
+    for (const line of group.matchAll(fragment.edge)) {
         for (const name of ['x1', 'x2']) {
             const x = attrNumber(line[0], name);
             if (x !== null) { left = Math.min(left, x); right = Math.max(right, x); }
@@ -707,12 +686,12 @@ function unwrapTitle(tag: string): string {
  * @returns 让好宽、摆好标题的组；认不出角标时原样返回
  */
 function fitGroup(group: string): string {
-    const xs = labelXs(group.match(FRAGMENT_LABEL)?.[0] ?? '');
+    const xs = labelXs(group.match(fragment.label)?.[0] ?? '');
     if (xs.length === 0) return group;
 
-    const spread = group.replace(FRAGMENT_FRAME, tag => spreadLine(tag, Math.min(...xs)))
-        .replace(FRAGMENT_LABEL, shiftLabel)
-        .replace(FRAGMENT_LABEL_TEXT, tag => shiftLabelText(tag, -FRAGMENT_SPREAD));
+    const spread = group.replace(fragment.frame, tag => spreadLine(tag, Math.min(...xs)))
+        .replace(fragment.label, shiftLabel)
+        .replace(fragment.labelText, tag => shiftLabelText(tag, -fragment.spread));
     return placeGroupTitles(spread);
 }
 
@@ -724,7 +703,7 @@ function fitGroup(group: string): string {
 function spreadLine(tag: string, left: number): string {
     return ['x1', 'x2'].reduce((out, name) => {
         const x = attrNumber(out, name);
-        return x === null ? out : withAttr(out, name, x > left ? x + FRAGMENT_SPREAD : x - FRAGMENT_SPREAD);
+        return x === null ? out : withAttr(out, name, x > left ? x + fragment.spread : x - fragment.spread);
     }, tag);
 }
 
@@ -738,7 +717,7 @@ function shiftLabel(tag: string): string {
     if (!points) return tag;
 
     return withAttr(tag, 'points', points.split(/\s+/).map(pair =>
-        `${Number(pair.split(',')[0]) - FRAGMENT_SPREAD},${pair.split(',')[1]}`).join(' '));
+        `${Number(pair.split(',')[0]) - fragment.spread},${pair.split(',')[1]}`).join(' '));
 }
 
 /**
@@ -761,7 +740,7 @@ function widenRect(tag: string): string {
     const x = attrNumber(tag, 'x'), width = attrNumber(tag, 'width');
     if (x === null || width === null) return tag;
 
-    return withAttr(withAttr(tag, 'x', x - FRAGMENT_SPREAD), 'width', width + FRAGMENT_SPREAD * 2);
+    return withAttr(withAttr(tag, 'x', x - fragment.spread), 'width', width + fragment.spread * 2);
 }
 
 /**
@@ -779,12 +758,12 @@ function labelXs(label: string): number[] {
  * @returns 挪好标题的组；认不出角标（`rect` 那种片段没有角标）时原样返回
  */
 function placeGroupTitles(group: string): string {
-    const xs = labelXs(group.match(FRAGMENT_LABEL)?.[0] ?? '');
+    const xs = labelXs(group.match(fragment.label)?.[0] ?? '');
     if (xs.length === 0) return group;
 
     const frameLeft = Math.min(...xs), tagRight = Math.max(...xs);
-    return group.replace(FRAGMENT_TITLE, tag => moveTitleTo(tag,
-        (/class="loopText"/.test(tag) ? tagRight : frameLeft) + FRAGMENT_TITLE_GAP));
+    return group.replace(fragment.title, tag => moveTitleTo(tag,
+        (/class="loopText"/.test(tag) ? tagRight : frameLeft) + fragment.titleGap));
 }
 
 /**
@@ -796,7 +775,7 @@ function moveTitleTo(tag: string, x: number): string {
     const at = tag.indexOf('>') + 1;
     const head = withInlineStyle(tag.slice(0, at), 'text-anchor:start !important');
 
-    return withAttr(setAttr(head, 'text-anchor', 'start'), 'x', x) + tag.slice(at).replace(TSPAN_X, `$1x="${x}"`);
+    return withAttr(setAttr(head, 'text-anchor', 'start'), 'x', x) + tag.slice(at).replace(fragment.titleX, `$1x="${x}"`);
 }
 
 /**
@@ -816,21 +795,19 @@ function drawActivations(svg: string): string {
 
     /* 哪些生命线是对象的：方框那几种照 rect 的 name 认，三种健壮性图标没有 rect，照我们打在组上的记号认 */
     const boxes = new Set([
-        ...(svg.match(ACTOR_BOX) ?? []).map(tag => attrText(tag, 'name')),
-        ...(svg.match(ROBUSTNESS_GROUP) ?? []).map(tag => attrText(tag, 'data-id')),
+        ...(svg.match(participant.box) ?? []).map(tag => attrText(tag, 'name')),
+        ...(svg.match(bce.group) ?? []).map(tag => attrText(tag, 'data-id')),
     ]);
-    const ink = rectInk(id, 'activation-fill', ACTIVATION_STROKE);
-    const bars = (svg.match(LIFELINE) ?? []).flatMap(tag => {
+    const bars = (svg.match(lifeline.line) ?? []).flatMap(tag => {
         const x = attrNumber(tag, 'x1'), bottom = attrNumber(tag, 'y2');
         if (!boxes.has(attrText(tag, 'name')) || x === null || bottom === null) return [];
         return activationSpans(svg, attrText(tag, 'name'), bottom).map(([top, down]) =>
-            `<rect x="${round(x - ACTIVATION_WIDTH / 2)}" y="${round(top)}" width="${ACTIVATION_WIDTH}" ` +
-            `height="${round(down - top)}" style="${ink}"></rect>`);
+            new Activation({ x, y: top, h: down - top }).render(id));
     });
     if (bars.length === 0) return svg;
 
     const group = `<g class="xiao-activations">${bars.join('')}</g>`;
-    return withDiagonalFill(insertAboveMessages(svg, group), id, 'activation-fill', ACTIVATION_FILL);
+    return withDiagonalFill(insertAboveMessages(svg, group), id, 'activation-fill', activationInk.fill);
 }
 
 /**
@@ -842,14 +819,14 @@ function drawActivations(svg: string): string {
 export function insertAboveMessages(svg: string, block: string): string {
     const above: string[] = [];
     let cursor = 0, rest = '';
-    for (const m of svg.matchAll(CONTROL_GROUP)) {
+    for (const m of svg.matchAll(fragment.group)) {
         const to = groupEnd(svg, m.index);
         if (to < 0) continue;
         rest += svg.slice(cursor, m.index);
         above.push(svg.slice(m.index, to));
         cursor = to;
     }
-    rest = (rest + svg.slice(cursor)).replace(MESSAGE_TEXT_BLOCK, tag => { above.push(tag); return ''; });
+    rest = (rest + svg.slice(cursor)).replace(message.text, tag => { above.push(tag); return ''; });
 
     const at = rest.lastIndexOf('</svg>');
     return at < 0 ? svg : rest.slice(0, at) + block + above.join('') + rest.slice(at);
@@ -866,32 +843,24 @@ export function drawManualActivations(svg: string, activations: readonly SeqActi
     if (activations.length === 0) return svg;
 
     const lineX = new Map<string, number>();
-    for (const tag of svg.match(LIFELINE) ?? []) {
+    for (const tag of svg.match(lifeline.line) ?? []) {
         const name = unesc(attrText(tag, 'name')), x = attrNumber(tag, 'x1');
         if (name && x !== null) lineX.set(name, x);
     }
     const id = svgId(svg);
-    const ink = `fill:${id ? `url(#${id}-activation-fill)` : ACTIVATION_FILL.to} !important;` +
-        `stroke:${ACTIVATION_STROKE} !important;stroke-width:${THIN_STROKE} !important`;
     const bars = activations.flatMap(one => {
         const x = lineX.get(one.participant);
-        return x === undefined ? [] : [
-            `<rect data-et="activation" data-id="${esc(one.id)}" data-seq-owner="${one.participant}" ` +
-            `x="${round(x - ACTIVATION_WIDTH / 2 + (one.offset ?? 0))}" y="${round(one.y)}" ` +
-            `width="${ACTIVATION_WIDTH}" height="${round(one.h)}" style="${ink}"></rect>`,
-        ];
+        return x === undefined ? [] : [new Activation({ x, y: one.y, h: one.h, owner: one }).render(id)];
     });
     if (bars.length === 0) return svg;
 
     const drawn = insertAboveMessages(svg, `<g class="xiao-manual-activations">${bars.join('')}</g>`);
     return id && !svg.includes(`id="${id}-activation-fill"`)
-        ? withDiagonalFill(drawn, id, 'activation-fill', ACTIVATION_FILL) : drawn;
+        ? withDiagonalFill(drawn, id, 'activation-fill', activationInk.fill) : drawn;
 }
 
 /** 手画交互框左上角那枚角标的尺寸：与手写布局给片段角标的那颗同档（高度也供自动量框留白） */
-const FREE_LABEL_WIDTH = 50;
 const FREE_LABEL_HEIGHT = 28;
-const FREE_LABEL_CUT = 7;
 
 /** 手画框框住成员之外留的呼吸：左右与下沿一档，上沿再给左上角那枚卡片让出高度。
  *  自动量框、画布上画框、拖完框往外补，这三处共用 */
@@ -905,12 +874,12 @@ export const FRAME_PAD = 14, FRAME_PAD_TOP = FREE_LABEL_HEIGHT + 10;
  */
 export function drawFreeFrames(svg: string, frames: readonly SeqFreeFrame[]): string {
     if (frames.length === 0) return svg;
-    const ink = `stroke:${FRAGMENT_STROKE} !important;stroke-dasharray:none !important`;
-    const card = `fill:#FFFFFF !important;stroke:${FRAGMENT_STROKE} !important;filter:none !important`;
+    const ink = fragmentInk.frame;
+    const card = `fill:#FFFFFF !important;${fragmentInk.card}`;
     const bars = frames.map(one => {
         const left = Math.min(one.x1, one.x2), right = Math.max(one.x1, one.x2);
         const top = Math.min(one.y1, one.y2), bottom = Math.max(one.y1, one.y2);
-        const w = FREE_LABEL_WIDTH, h = FREE_LABEL_HEIGHT, cut = FREE_LABEL_CUT;
+        const w = fragment.labelWidth, h = FREE_LABEL_HEIGHT, cut = fragment.labelCut;
         /** @param x1 左端 @param y1 上端 @param x2 右端 @param y2 下端 @returns 一条框线 */
         const line = (x1: number, y1: number, x2: number, y2: number): string =>
             `<line class="loopLine" x1="${round(x1)}" y1="${round(y1)}" x2="${round(x2)}" y2="${round(y2)}" ` +
@@ -925,7 +894,7 @@ export function drawFreeFrames(svg: string, frames: readonly SeqFreeFrame[]): st
             `${round(left)},${round(top + h)}" style="${card}"></polygon>`
             + `<text class="labelText" x="${round(left + w / 2)}" y="${round(top + h / 2)}" ` +
             `text-anchor="middle" dominant-baseline="middle" alignment-baseline="middle">opt</text>`
-            + `<text class="loopText" x="${round(left + w + FRAGMENT_TITLE_GAP)}" y="${round(top + h / 2)}" ` +
+            + `<text class="loopText" x="${round(left + w + fragment.titleGap)}" y="${round(top + h / 2)}" ` +
             `text-anchor="start" dominant-baseline="middle" alignment-baseline="middle">${esc(one.title)}</text>`
             + `</g>`;
     }).join('');
@@ -1044,7 +1013,7 @@ function fragmentPlacementsInSvg(svg: string): ({ id: string } & SeqFramePlaceme
 
 /** @param svg 存盘那张 @returns 各参与者头牌组上的位移；没拖过的没有条目 */
 function participantMovesInSvg(svg: string): SeqParticipantMove[] {
-    return [...svg.matchAll(/<g\b[^>]*\bdata-et="participant"[^>]*>/g)].flatMap(match => {
+    return [...svg.matchAll(participant.group)].flatMap(match => {
         const id = unesc(attrText(match[0], 'data-id'));
         const found = /translate\(\s*(-?[\d.]+)[ ,]+(-?[\d.]+)\s*\)/.exec(attrText(match[0], 'transform'));
         if (!id || !found) return [];
@@ -1057,7 +1026,7 @@ function participantMovesInSvg(svg: string): SeqParticipantMove[] {
 /** @param svg 存盘那张 @returns 手工激活条：id、贴谁、上下沿、相对生命线的错开量，按图上的先后排好 */
 function activationsInSvg(svg: string): SeqActivation[] {
     const lineX = new Map<string, number>();
-    for (const tag of svg.match(LIFELINE) ?? []) {
+    for (const tag of svg.match(lifeline.line) ?? []) {
         const name = unesc(attrText(tag, 'name')), x = attrNumber(tag, 'x1');
         if (name && x !== null) lineX.set(name, x);
     }
@@ -1163,8 +1132,8 @@ function growSelfLabel(tag: string | undefined, grow: (x: number, y: number) => 
  * @returns 量得出的框；一条线都对不上就不画
  */
 export function fitFreeFrames(svg: string, frames: readonly SeqFramePlan[]): SeqFreeFrame[] {
-    const labels = [...svg.matchAll(MESSAGE_TEXT_BLOCK)].map(match => match[0]);
-    const lines = [...svg.matchAll(MESSAGE_EVENT)].map((match, index) => ({
+    const labels = [...svg.matchAll(message.text)].map(match => match[0]);
+    const lines = [...svg.matchAll(message.line)].map((match, index) => ({
         from: unesc(attrText(match[0], 'from')),
         to: unesc(attrText(match[0], 'to')),
         text: labelText(labels[index] ?? ''),
@@ -1253,7 +1222,7 @@ export function hideAutoActivations(svg: string, hidden: readonly SeqActivationH
     if (end < 0) return svg;
 
     const lineX = new Map<string, number>();
-    for (const tag of svg.match(LIFELINE) ?? []) {
+    for (const tag of svg.match(lifeline.line) ?? []) {
         const name = unesc(attrText(tag, 'name')), x = attrNumber(tag, 'x1');
         if (name && x !== null) lineX.set(name, x);
     }
@@ -1272,7 +1241,7 @@ export function hideAutoActivations(svg: string, hidden: readonly SeqActivationH
         return ends ? { owner: unesc(attrText(line, 'to')), y: ends[1], back: line.includes('messageLine1') } : null;
     };
     const heads = new Map<string, { owner: string; y: number; back: boolean }>();
-    for (const match of svg.matchAll(MESSAGE_EVENT)) {
+    for (const match of svg.matchAll(message.line)) {
         const id = unesc(attrText(match[0], 'data-id')), head = headOf(match[0]);
         if (id && head) heads.set(id, head);
     }
@@ -1303,7 +1272,7 @@ export function hideAutoActivations(svg: string, hidden: readonly SeqActivationH
  */
 function activationSpans(svg: string, name: string, bottom: number): [number, number][] {
     const events: { y: number; open: boolean }[] = [];
-    for (const tag of svg.match(MESSAGE_EVENT) ?? []) {
+    for (const tag of svg.match(message.line) ?? []) {
         /* 手改区画出来的消息带着 data-quiet：不参与自动激活条的开合 */
         if (tag.includes('data-quiet')) continue;
         const ends = messageEnds(tag);
@@ -1335,7 +1304,7 @@ function messageEnds(tag: string): [number, number] | null {
     }
 
     /* 自调用：拉直之后的折线看起点与 `V` 后头那个；还是原来那圈弧时看 `d` 里第一对数与最后一对数 */
-    const folded = SELF_MESSAGE_D.exec(attrText(tag, 'd'));
+    const folded = message.fold.exec(attrText(tag, 'd'));
     if (folded) return [Number(folded[2]), Number(folded[4])];
     const nums = (attrText(tag, 'd').match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
     return nums.length < 4 ? null : [nums[1], nums[nums.length - 1]];
@@ -1355,6 +1324,6 @@ function withSequenceRules(svg: string): string {
     const rule = `<style>#${id} text{font-family:${DIAGRAM_FONT} !important}` +
         `#${id} .xiao-title text{font-family:${TITLE_FONT} !important}` +
         `#${id} [id$="-arrowhead"] path, #${id} [id$="-filled-head"] path` +
-        `{fill:${MESSAGE_INK} !important;stroke:${MESSAGE_INK} !important}</style>`;
+        `{fill:${messageInk.stroke} !important;stroke:${messageInk.stroke} !important}</style>`;
     return afterSvgOpen(svg, rule);
 }
