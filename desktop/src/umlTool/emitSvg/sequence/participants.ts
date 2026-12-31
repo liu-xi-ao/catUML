@@ -3,7 +3,7 @@ import { arrow, iconInk, lifelineInk, participantInk } from '../../diagramStyles
 import { ACTOR_R, type layoutSequence } from '../../layout/sequenceLayout/main.ts';
 import { round } from '../../layout/shared.ts';
 import { esc, escAttr } from '../../svgEscape.ts';
-import { SvgShape } from '../shapes.tsx';
+import { SvgShape } from '../SvgShape.tsx';
 
 const actor = { top: -35, span: 63 };
 const inset = 4;

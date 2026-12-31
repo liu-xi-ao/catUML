@@ -4,7 +4,7 @@ import { esc, escAttr } from '../../svgEscape.ts';
 import { FREE_LABEL_HEIGHT } from '../../layout/sequenceLayout/frames.ts';
 import { round } from '../../layout/shared.ts';
 import type { SeqFreeFrame } from '../../editor/sequenceEditor.ts';
-import { SvgShape } from '../shapes.tsx';
+import { SvgShape } from '../SvgShape.tsx';
 
 const fragment = { titleGap: 8, labelWidth: 50, labelCut: 7 };
 

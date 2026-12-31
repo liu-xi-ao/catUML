@@ -1,7 +1,7 @@
 import { arrow, messageInk } from '../../diagramStyles/sequence.ts';
 import type { LabeledMessage } from '../../layout/sequenceLayout/messages.ts';
 import { esc, escAttr as attr } from '../../svgEscape.ts';
-import { SvgShape } from '../shapes.tsx';
+import { SvgShape } from '../SvgShape.tsx';
 
 /** 消息线与文字分层落笔，保留手改区按消息编号和端点定位的记号。 */
 export class Message extends SvgShape<LabeledMessage> {

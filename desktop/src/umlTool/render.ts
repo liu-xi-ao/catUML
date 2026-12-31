@@ -6,9 +6,9 @@
  */
 
 import { layoutOfDiagram, type RenderOptions } from './layout/main.ts';
-import { emitSvg } from './rendering/emitSvg.ts';
+import { emitSvg } from './emitSvg/emitSvg.ts';
 import type { DiagramSpec } from './validation/validation.ts';
-import { applyStyle } from './rendering/styleApply.ts';
+import { applyStyle } from './emitSvg/styleApply.ts';
 import { sizeSvg } from './deliverable/canvas.ts';
 import { round } from './layout/shared.ts';
 import { TITLE_BAND } from './constants.ts';
@@ -22,10 +22,11 @@ export type { RenderOptions } from './layout/main.ts';
  */
 export async function renderDiagram(spec: DiagramSpec, options: RenderOptions) {
     const layout = await layoutOfDiagram(spec, options);
-    const titled = applyDiagramTitle(emitSvg(layout), spec.title ?? null);
+    const svg = emitSvg(layout);
+    const titled = applyDiagramTitle(svg, spec.title ?? null);
     const sized = sizeSvg(titled);
-    const svg = applyStyle(sized.svg, spec.kind, options.style);
-    return { svg, width: sized.width, height: sized.height };
+    const styledSvg = applyStyle(sized.svg, spec.kind, options.style);
+    return { svg: styledSvg, width: sized.width, height: sized.height };
 }
 
 /**

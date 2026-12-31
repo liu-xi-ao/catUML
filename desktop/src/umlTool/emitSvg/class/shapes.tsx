@@ -1,7 +1,7 @@
 import { CLASS_EDGE_WIDTH, CLASS_STYLE } from '../../diagramStyles/class.ts';
 import { CLASS_RELATIONS, relHeadClass, relLineClass, SOLID_HEAD_CLASS } from '../../diagramStyles/classRelations.ts';
 import type { layoutClass } from '../../layout/classLayout/main.ts';
-import { SvgShape } from '../shapes.tsx';
+import { SvgShape } from '../SvgShape.tsx';
 
 type Scene = Awaited<ReturnType<typeof layoutClass>>;
 type Node = Scene['nodes'][number];

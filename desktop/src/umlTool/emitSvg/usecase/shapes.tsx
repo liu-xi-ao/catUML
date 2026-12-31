@@ -3,7 +3,7 @@ import { ACTOR_STICK_PATH } from '../../constants.ts';
 import { USECASE_ACTOR_INK, USECASE_FRAME, USECASE_GRADIENT, USECASE_GRADIENT_EL, USECASE_STROKE } from '../../diagramStyles/usecase.ts';
 import { round } from '../../layout/shared.ts';
 import type { layoutUseCase } from '../../layout/usecaseLayout/main.ts';
-import { Ellipse, SvgShape } from '../shapes.tsx';
+import { Ellipse, SvgShape } from '../SvgShape.tsx';
 
 type Scene = Awaited<ReturnType<typeof layoutUseCase>>;
 type Edge = Scene['edges'][number];

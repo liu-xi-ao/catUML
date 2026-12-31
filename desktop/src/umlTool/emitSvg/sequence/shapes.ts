@@ -2,7 +2,7 @@ import { activationInk } from '../../diagramStyles/sequence.ts';
 import type { SeqActivation } from '../../editor/sequenceEditor.ts';
 import { round } from '../../layout/shared.ts';
 import { escAttr } from '../../svgEscape.ts';
-import { SvgShape } from '../shapes.tsx';
+import { SvgShape } from '../SvgShape.tsx';
 
 /** 自动与手工激活条共用几何和墨色，只有手工条需要记录归属。 */
 export class Activation extends SvgShape<{ x: number; y: number; h: number; owner?: SeqActivation }> {

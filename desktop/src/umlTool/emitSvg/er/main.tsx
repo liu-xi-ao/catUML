@@ -4,7 +4,7 @@ import type { layoutEr } from '../../layout/e-rLayout/main.ts';
 import { round as r } from '../../layout/shared.ts';
 import { ER_GRADIENT, ER_GRADIENT_EL, ER_REL_BORDER, ER_REL_GRADIENT, ER_REL_GRADIENT_DEF, ER_STROKE } from '../../diagramStyles/er.ts';
 import { withUsecaseRules } from '../usecase/main.ts';
-import { Diamond, Ellipse, Rectangle, SvgShape } from '../shapes.tsx';
+import { Diamond, Ellipse, Rectangle, SvgShape } from '../SvgShape.tsx';
 
 type Scene = Awaited<ReturnType<typeof layoutEr>>;
 let erSeq = 0;

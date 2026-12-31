@@ -11,13 +11,13 @@
 
 import { FRAGMENT_RULE, sequenceStepsOf } from '../validation/sequenceValidation.ts';
 import type { SeqFragmentKind, SeqFrameMove, SeqFrameOffsets, SeqMessageKind, SeqParticipantKind, SeqSchema, SeqStep } from '../validation/sequenceValidation.ts';
-import { applyFragmentFrames, placeSequenceParticipants } from '../rendering/sequence/sequencePlacement.ts';
+import { applyFragmentFrames, placeSequenceParticipants } from '../emitSvg/sequence/sequencePlacement.ts';
 import { fitFreeFrames, markActivationClaims,
-    markMessageShifts, svgMarksOf } from '../rendering/sequence/sequenceSvg.ts';
+    markMessageShifts, svgMarksOf } from '../emitSvg/sequence/sequenceSvg.ts';
 import { layoutMessageRows } from '../layout/sequenceLayout/main.ts';
-import { renderSequenceModel } from '../rendering/sequence/main.ts';
+import { renderSequenceModel } from '../emitSvg/sequence/main.ts';
 import { applyDiagramTitle } from '../render.ts';
-import { applyStyle } from '../rendering/styleApply.ts';
+import { applyStyle } from '../emitSvg/styleApply.ts';
 import type { StyleValues } from '../diagramStyles/styleDefs.ts';
 
 /** 手工加的激活条：图上唯一的 id、贴在谁的命线上、上下沿（画布用户单位）、叠着时向右错开多少。

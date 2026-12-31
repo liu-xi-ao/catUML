@@ -17,8 +17,8 @@ import {
     ACT_TEXT, branchLabel, LANE, LANE_TAB, nodeSize, PAD, ROW_PAD, round, textWidth,
 } from '../layout/activityLayout/utils.ts';
 import { ACTIVITY_CSS as CSS, ACTIVITY_DEFS as DEFS } from '../diagramStyles/activity.ts';
-import { branchSvg, escapeXml, headTriangle, laneSvg, lineSvg } from '../rendering/graph/main.ts';
-import { nodeSvg } from '../rendering/graph/nodes.tsx';
+import { branchSvg, escapeXml, headTriangle, laneSvg, lineSvg } from '../emitSvg/graph/main.ts';
+import { nodeSvg } from '../emitSvg/graph/nodes.tsx';
 import { isBoxKind } from '../diagramStyles/act.ts';
 import {
     anchor, HEAD, MIN_SEG, segHitsCircle, segHitsDiamond, segHitsRect,

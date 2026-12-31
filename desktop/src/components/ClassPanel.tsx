@@ -17,7 +17,7 @@ import { addClass, addRelation, applyClassDraft, applyEdgeDraft, classBounds, co
 import type { CanvasView, ClassDiagramModel, ClassDraft, EdgeDraft } from '../umlTool/editor/classEditor.ts';
 import { classTextOf } from '../umlTool/diagramStyles/styleDefs.ts';
 import type { ClassRelationKind } from '../umlTool/validation/classValidation.ts';
-import { applyStyle } from '../umlTool/rendering/styleApply.ts';
+import { applyStyle } from '../umlTool/emitSvg/styleApply.ts';
 import type { ActPoint } from '../umlTool/diagramStyles/act.ts';
 import { EqEditor } from './EqEditor.tsx';
 import { ManualShell, growView, viewOfSvg } from './ManualShell.tsx';

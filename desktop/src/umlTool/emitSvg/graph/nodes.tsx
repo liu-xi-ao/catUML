@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Diamond, Rectangle, SvgShape } from '../shapes.tsx';
+import { Diamond, Rectangle, SvgShape } from '../SvgShape.tsx';
 import type { ActNode, ActPoint } from '../../diagramStyles/act.ts';
 import { ACTIVITY_INK, ACTIVITY_PAINT, ACTIVITY_RING } from '../../diagramStyles/activity.ts';
 import { FLOWCHART_INK, FLOWCHART_PAINT, FLOWCHART_START_PAINT } from '../../diagramStyles/flowchart.ts';
