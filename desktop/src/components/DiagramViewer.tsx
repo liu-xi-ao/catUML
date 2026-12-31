@@ -15,8 +15,6 @@ import type { DiagramEntry, FocusRequest } from '../diagrams.ts';
 import { flash, openManual, svgOf } from '../diagrams.ts';
 import { shellInvoke, tauri } from '../tauri.ts';
 import type { RasterFormat } from '../umlTool/render.ts';
-import { codeFromClassSpec } from '../umlTool/deliverable/code/classCode.ts';
-import type { CodeLanguage } from '../umlTool/deliverable/code/classCode.ts';
 import { sizeSvg } from '../umlTool/deliverable/canvas.ts';
 import { issuesOf } from '../umlTool/diagramIssues.ts';
 import { XiaoFile } from '../umlTool/xiaoFile.ts';
@@ -55,9 +53,6 @@ type ExportAsk = { count: DiagramIssues; run: () => Promise<void> };
 
 /** 下拉里摆的顺序：栅格两种在前，矢量在后（OOM 只四族能转，类图另有 ts / js 代码，均另算） */
 const EXPORT_FORMATS: readonly ExportFormat[] = ['png', 'webp', 'svg'];
-
-/** 类图额外能导的两种源码 */
-const CODE_LANGUAGES: readonly CodeLanguage[] = ['ts', 'js'];
 
 /** 源栏宽度的三档：默认 380，拖得动的范围 240 ~ 720（双击临界线回默认） */
 const SOURCE_WIDTH = 380;
@@ -563,10 +558,6 @@ export function DiagramViewer({ entry, focus, actionsHost }: {
                                     beginExport(() => exportOom(entry));
                                 }}>oom</button>
                         )}
-                        {entry.kind === 'class' && CODE_LANGUAGES.map(language => (
-                            <button key={language} type="button" role="menuitem"
-                                onClick={() => { setExportOpen(false); beginExport(() => exportCode(entry, language)); }}>{language}</button>
-                        ))}
                     </div>
                 )}
             </div>
@@ -1298,33 +1289,6 @@ function canOom(kind: string): boolean {
 async function exportOom(entry: DiagramEntry): Promise<void> {
     const out = await oomOf(entry).catch(err => ({ ok: false, message: `写 OOM 失败：${err instanceof Error ? err.message : String(err)}` }));
     if (out.message) flash(out.message, out.ok ? 'ok' : 'error');
-}
-
-/**
- * 导出代码：读这份 .xiao 的类图源，按关系落法生成 TypeScript / JavaScript 骨架，
- * 用户选个落点存过去（默认与 .xiao 同名并排，只换后缀）
- * @param entry 那张类图 @param language ts / js
- */
-async function exportCode(entry: DiagramEntry, language: CodeLanguage): Promise<void> {
-    const dialog = tauri()?.dialog;
-    if (!dialog) return flash(`这个环境出不了 ${language.toUpperCase()}（没有保存对话框）`, 'error');
-    const envelope = await XiaoFile.open(entry.path).then(file => file.content).catch(err => {
-        flash(`读源失败：${err instanceof Error ? err.message : String(err)}`, 'error');
-        return null;
-    });
-    if (!envelope) return;
-    /* 源生成不了就说清楚，别落半份文件 */
-    const { spec, error } = validation(envelope.input);
-    if (spec?.kind !== 'class') return flash(`生成不了 ${language.toUpperCase()}：${error[0]?.info ?? '源不是一张合法的类图'}`, 'error');
-    const code = codeFromClassSpec(spec, envelope.meta.title || entry.title, language);
-    const target = await dialog.save({ defaultPath: entry.path.replace(/\.xiao$/i, `.${language}`) });
-    if (!target) return;
-    try {
-        await shellInvoke('save_file', { path: target, bytes: Array.from(new TextEncoder().encode(code)) });
-        flash(`已导出 ${target}`, 'ok');
-    } catch (err) {
-        flash(`写代码失败：${err instanceof Error ? err.message : String(err)}`, 'error');
-    }
 }
 
 /* ---------------- 源栏的开合与宽窄（只记两个数，不涉及任何图数据） ---------------- */
