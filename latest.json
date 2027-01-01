@@ -1,11 +1,11 @@
 {
-  "version": "0.3.39",
-  "notes": "活动图分叉合并条按样式设置的长度和厚度绘制，横条不再随分支间距拉长。\n\n图库按文件路径区分原图与副本。同名图新建后直接选中，手改保存时若原文件已被其他窗口修改，会提示重新打开，避免覆盖已有改动。\n\n用例图和类图的节点改成唯一 id 认元素。活动图的泳道改用唯一 id，节点按 id 认泳道，同名泳道不会再互相串门，顺序图不再认 participant。顺序图的参与者、消息、片段、激活条与手画框都带唯一 id，手改区按 id 定位元素，用户新增的元素自动分配 id，已有元素的 id 分配后不再变动\n\n所有图种的标题统一按同一套规则校验：默认最多 40 字，不许出现「、」「，」「,」「.」四个字符；设置页的规则校验里可以用数字改字数上限、用正则表达式改禁用字符\n\n类图的方法参数改为结构化的参数名与参数类型，返回类型字段改为 returnType\n\n移除对象图、包图、组件图、组合结构图、部署图、概要图、状态机图、通信图八种图，连同它们的提示词、手改区、校验规则、样式配置与新建入口",
-  "pub_date": "2026-12-28T05:58:06.568Z",
+  "version": "0.3.40",
+  "notes": "- 流程图不再限制节点数和边数，设置页同步移除这两项开关。\n- 六种图的文字不再单独限制长度和禁用字符，标题和图中文字统一禁用 `,`、`.`、`，`、`。`、`、`，类图关系两端的多重性不受此限制。设置页不再提供相关开关。",
+  "pub_date": "2027-01-01T15:34:18.175Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSS1lsYVpVY3Vic3p5MVZXeVE1UTJIbktxZmdXRGkwZUJIQjlXR3lQZHlDRzVGeUZlcWdLWHRSNDFOUnVQRTR4UmV4YmNJOGlwbHp6SklTUUVpd2dKQXNZZEllOTZlYXdJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NDM3MzkyCWZpbGU6Y2F0VU1MXzAuMy4zOV94NjQtc2V0dXAuZXhlCjNHbTRBNE5NOUFpTHdjdjNpWWUrdEY5NU51eHZEZ3dwY3g3Y3NSSkYxbHI3eThXbG5mRVExNFZOMU1VcG1mZHRDRUhZcVZLQjA0V0NJbytYWU15c0NRPT0K",
-      "url": "https://github.com/liu-xi-ao/catUML/releases/download/v0.3.39/catUML_0.3.39_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSS1lsYVpVY3ViczNkRXVNbCtZNjNqWmc5cmcwcHJCV0tucUNMVmlOSW1nRFlTcFY3VnRFWWQrUXd6aHkrRkk2OUNsVWIwaGQ1TEQ2azBGdjFqNklFcEo5MCtiU0VpbkFNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4ODE3NTcyCWZpbGU6Y2F0VU1MXzAuMy40MF94NjQtc2V0dXAuZXhlCjJlVGdhbU5DK0U3RnlUdWQ3d3hVaGFaZG5BT1VtK3hpWGFFNlJDYmJjMkZHQ1lCZ0xkQUttdU80STdDUHZVZitUUWZaZ1Q5TUpibWFIWU41ekhpY0NBPT0K",
+      "url": "https://gitee.com/lxa-LXA/cat-uml/releases/download/v0.3.40/catUML_0.3.40_x64-setup.exe"
     }
   }
 }
