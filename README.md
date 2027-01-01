@@ -1,18 +1,23 @@
 # catUML
 
+**简体中文** | [English](README.en.md)
+
 **让 AI 画 UML，画得准，还改得动。**
 
 给智能体用的本地 MCP 服务 + 桌面图库：一句需求画出自动布局、自动走线的 UML 图；画完还能拖拽手改、当场校验、从图一键跳回代码。
 
-官网与在线体验：<https://catcodeai.com/>
+使用教程：<https://catcodeai.com/tutorial.html>
 
 ## 先看效果
 
 活动图 · 交错复杂流程。左边是默认样式，右边只换了样式——泳道、分支、汇合的位置一处没动，布局走线由引擎自动完成。
 
-![活动图默认样式](https://catcodeai.com/assets/styles/activity-default.webp)
-
-![活动图自定义样式](https://catcodeai.com/assets/styles/activity-custom.webp)
+<table>
+  <tr>
+    <td width="50%"><img src="https://catcodeai.com/assets/styles/activity-default.webp" alt="活动图默认样式" /></td>
+    <td width="50%"><img src="https://catcodeai.com/assets/styles/activity-custom.webp" alt="活动图自定义样式" /></td>
+  </tr>
+</table>
 
 ## 为什么用它
 
@@ -58,3 +63,5 @@ pnpm tauri:build:unsigned
 - NSIS 安装包：`desktop/src-tauri/target/release/bundle/nsis/catUML_<版本>_x64-setup.exe`
 
 构建前会自动同步品牌、构建前端、编译 `.xiao` 图标处理器并打包 VS Code 跳转扩展；构建完成后自动对刚编出的 exe 做一次 MCP 冒烟自检（`--mcp` 握手 + 十个工具 + 真画一张图）。
+
+#### 如果您觉得好用的话，就不要吝啬您的小星星喔！💕
