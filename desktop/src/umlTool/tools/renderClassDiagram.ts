@@ -1,4 +1,4 @@
-import { descriptionOf, type PromptDefaults } from './promptStore.ts';
+import { descriptionOf, TEXT_RULE, type PromptDefaults } from './promptStore.ts';
 import { EVIDENCE_PROPERTY, renderAndSaveDiagram, type WorkerTool } from './toolShared.ts';
 import { APP_NAME } from '../../brand.ts';
 
@@ -31,11 +31,10 @@ export const classPrompt: PromptDefaults = {
     constraints:
         'You must follow the following constraints: ' +
         '1. Give every class a unique id (no whitespace) and refer to ids in relations; a relation pointing at an unknown id is rejected. Class names should still be unique when possible. ' +
-        '2. A class name, an attribute/method name, a type, a return type and a param share one rule: no whitespace and none of {}()"<>|:;,#\\, and each is at most 10 Chinese characters or 20 letters. Reword the offending text, do not resend it as is. ' +
+        `2. ${TEXT_RULE} Exception: fromMult and toMult have no character restrictions. ` +
         '3. At most one relation per pair of classes: a second relation between the same two classes — either direction, any kind — is rejected. Keep the single strongest one (a part that is composed is not also merely associated) and drop the rest. ' +
         '4. Generalization joins classes to classes and implementation points from a class at an interface; do not mix the two ends. When a class generalizes to more than one parent, those parents — including what they inherit — must not share an attribute or method name —' +
-        ' unless both of those generalize relations set isVirtual (virtual inheritance); the shared member is then merged and the line is drawn with <<virtual>> at its midpoint. ' +
-        '5. A relation label or multiplicity may not hold quotes or line breaks; the title is optional.',
+        ' unless both of those generalize relations set isVirtual (virtual inheritance); the shared member is then merged and the line is drawn with <<virtual>> at its midpoint.',
 };
 
 export const renderClassDiagram: WorkerTool = {
@@ -50,13 +49,13 @@ export const renderClassDiagram: WorkerTool = {
             },
             classes: {
                 type: 'array',
-                description: 'The classes. Give every class its own unique id; names may repeat. A class name may not hold whitespace or any of {}()"<>|:;,#\\ and is at most 10 Chinese characters or 20 letters. ' +
+                description: 'The classes. Give every class its own unique id; names may repeat. ' +
                     'Each class needs at least one attribute or method.',
                 items: {
                     type: 'object',
                     properties: {
                         id: { type: 'string', description: 'Unique node id, e.g. \'c1\'. No whitespace.' },
-                        name: { type: 'string', description: 'Class or interface name, e.g. \'User\' or \'用户\'. No whitespace or {}()"<>|:;,#\\; at most 10 Chinese characters or 20 letters.' },
+                        name: { type: 'string', description: "Class or interface name, e.g. 'User' or '用户'." },
                         type: { type: 'string', description: "'class' (default) or 'interface'.", enum: ['class', 'interface'] },
                         evidence: EVIDENCE_PROPERTY,
                         attributes: {
@@ -66,8 +65,8 @@ export const renderClassDiagram: WorkerTool = {
                                 type: 'object',
                                 properties: {
                                     visibility: { type: 'string', description: "'public' | 'private' | 'protected'.", enum: ['public', 'private', 'protected'] },
-                                    name: { type: 'string', description: "Attribute name, e.g. 'id'. No whitespace or {}()\"<>|:;,#\\; at most 10 Chinese characters or 20 letters." },
-                                    type: { type: 'string', description: "Optional attribute type, e.g. 'int'. No whitespace or {}()\"<>|:;,#\\; at most 10 Chinese characters or 20 letters." },
+                                    name: { type: 'string', description: "Attribute name, e.g. 'id'." },
+                                    type: { type: 'string', description: "Optional attribute type, e.g. 'int'." },
                                 },
                                 required: ['visibility', 'name'],
                             },
@@ -79,7 +78,7 @@ export const renderClassDiagram: WorkerTool = {
                                 type: 'object',
                                 properties: {
                                     visibility: { type: 'string', description: "'public' | 'private' | 'protected'.", enum: ['public', 'private', 'protected'] },
-                                    name: { type: 'string', description: "Method name, e.g. 'login'. No whitespace or {}()\"<>|:;,#\\; at most 10 Chinese characters or 20 letters." },
+                                    name: { type: 'string', description: "Method name, e.g. 'login'." },
                                     params: {
                                         type: 'array',
                                         description: "formal parameters passed to a function.",
@@ -92,7 +91,7 @@ export const renderClassDiagram: WorkerTool = {
                                             required: ['paramName']
                                         }
                                     },
-                                    returnType: { type: 'string', description: "Optional return type, e.g. 'boolean'. No whitespace or {}()\"<>|:;,#\\; at most 10 Chinese characters or 20 letters." },
+                                    returnType: { type: 'string', description: "Optional return type, e.g. 'boolean'." },
                                 },
                                 required: ['visibility', 'name'],
                             },
@@ -110,9 +109,9 @@ export const renderClassDiagram: WorkerTool = {
                         from: { type: 'string', description: 'Source class id.' },
                         to: { type: 'string', description: 'Target class id.' },
                         kind: { type: 'string', description: "'generalize' | 'implement' | 'compose' | 'aggregate' | 'assoc' | 'depend'.", enum: ['generalize', 'implement', 'compose', 'aggregate', 'assoc', 'depend'] },
-                        label: { type: 'string', description: "Optional relation name, e.g. '下单'. No quotes or line breaks." },
-                        fromMult: { type: 'string', description: "Optional multiplicity at from, e.g. '1'. No quotes or line breaks." },
-                        toMult: { type: 'string', description: "Optional multiplicity at to, e.g. '0..*'. No quotes or line breaks." },
+                        label: { type: 'string', description: "Optional relation name, e.g. '下单'." },
+                        fromMult: { type: 'string', description: "Optional multiplicity at from, e.g. '1'." },
+                        toMult: { type: 'string', description: "Optional multiplicity at to, e.g. '0..*'." },
                         isVirtual: { type: 'boolean', description: 'Generalize only: virtual inheritance. Set it on both generalize relations when a class inherits several parents that share a member; the line then shows <<virtual>> at its midpoint.' },
                         evidence: EVIDENCE_PROPERTY,
                     },

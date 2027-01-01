@@ -11,7 +11,7 @@
 import { readBridge, writeBridge } from '../../tauri.ts';
 import type { DiagramKind } from '../kinds.ts';
 
-/** 有规则开关的图：与全部图种同一份名单 */
+/** 可按图种查询规则；仅含可选规则的图种展示在设置页 */
 export type RuleKind = DiagramKind;
 
 /** 一条可关的规则：id 在图种内唯一，label 是设置页那一行 */
@@ -24,12 +24,6 @@ export type RuleGroup = { kind: RuleKind; name: string; rules: RuleDef[] };
 export const RULE_GROUPS: RuleGroup[] = [
     {
         kind: 'class', name: '类图', rules: [
-            { id: 'name-length', label: '类名长度上限（10 汉字或 20 字母）' },
-            { id: 'name-chars', label: '类名禁用字符' },
-            { id: 'member-length', label: '成员名、类型与参数长度上限（10 汉字或 20 字母）' },
-            { id: 'member-chars', label: '成员名、类型与参数禁用字符' },
-            { id: 'label-chars', label: '关系标签禁用字符' },
-            { id: 'mult-chars', label: '多重性禁用字符' },
             { id: 'relation-pair', label: '一对类只留一种关系' },
             { id: 'isolated-class', label: '类与接口不许孤立于图中（提醒）' },
             { id: 'relation-semantics', label: '继承只存在于类与类、接口与接口之间' },
@@ -40,8 +34,6 @@ export const RULE_GROUPS: RuleGroup[] = [
     },
     {
         kind: 'usecase', name: '用例图', rules: [
-            { id: 'label-width', label: '标签宽度上限（10 汉字或 30 字母）' },
-            { id: 'label-chars', label: '标签禁用字符' },
             { id: 'relation-ends', label: '关系两端种类必须匹配' },
             { id: 'actor-single-end', label: '参与者只连 include/extend 两端用例中的一个' },
             { id: 'generalize-cycle', label: '泛化不许成环' },
@@ -53,25 +45,9 @@ export const RULE_GROUPS: RuleGroup[] = [
         ],
     },
     {
-        kind: 'sequence', name: '顺序图', rules: [
-            { id: 'participant-length', label: '参与者标签长度上限（64 字）' },
-            { id: 'participant-chars', label: '参与者标签禁用字符' },
-            { id: 'message-length', label: '消息正文长度上限（120 字）' },
-            { id: 'message-chars', label: '消息正文禁用字符' },
-            { id: 'fragment-length', label: '片段与段的标签长度上限（80 字）' },
-            { id: 'fragment-chars', label: '片段与段的标签禁用字符' },
-        ],
-    },
-    {
         kind: 'activity', name: '活动图', rules: [
-            { id: 'lane-name-chars', label: '泳道名不许标点；中文不写空格' },
-            { id: 'text-chars', label: '活动文字不许标点；中文不写空格' },
-            { id: 'text-width', label: '活动文字宽度上限（12 汉字或 24 字母）' },
             { id: 'action-only-text', label: '非活动节点不许带文字' },
             { id: 'decision-label', label: '判断的每条出边必须带标签' },
-            { id: 'label-length', label: '连线标签长度上限（40 字）' },
-            { id: 'label-width', label: '判断出边标签宽度上限（8 汉字或 16 字母）' },
-            { id: 'label-chars', label: '连线标签不许标点；中文不写空格' },
             { id: 'decision-degree', label: '决策/合并节点：恰一条入边、至少两条出边' },
             { id: 'decision-label-unique', label: '同一判断的出边标签不许重名' },
             { id: 'fork-degree', label: '分叉/汇合条：一进多出或多进一出' },
@@ -85,19 +61,9 @@ export const RULE_GROUPS: RuleGroup[] = [
         kind: 'flow', name: '流程图', rules: [
             { id: 'max-nodes', label: '节点数上限（200）' },
             { id: 'max-edges', label: '边数上限（400）' },
-            { id: 'id-length', label: '节点 id 长度上限（40 字）' },
-            { id: 'text-length', label: '框内文字长度上限（120 字）' },
-            { id: 'label-length', label: '连线标签长度上限（40 字）' },
-            { id: 'control-chars', label: '文字与标签不许控制字符' },
             { id: 'self-loop', label: '不许自环' },
             { id: 'duplicate-edge', label: '不许重复边' },
             { id: 'decision-degree', label: '判断框：至少两条出边' },
-        ],
-    },
-    {
-        kind: 'er', name: 'ER 图', rules: [
-            { id: 'label-length', label: '标签长度上限（80 字）' },
-            { id: 'label-chars', label: '标签禁用字符' },
         ],
     },
 ];

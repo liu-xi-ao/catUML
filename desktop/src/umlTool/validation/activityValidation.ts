@@ -1,6 +1,6 @@
-import { ruleSet, type RuleSet } from './ruleSettings.ts';
+import { ruleSet } from './ruleSettings.ts';
 import type { ValidationIssue, ValidationOutcome } from './validation.ts';
-import { foldedText, textWidth, edgeKey } from './utils.ts';
+import { foldedText, captionProblem, edgeKey } from './utils.ts';
 import * as v from 'valibot'
 
 /** 节点种类：起始（实心圆）/ 活动（圆角矩形）/ 判断（空菱形）/ 分叉合并（长条）；终止（牛眼）只由算法补 */
@@ -11,32 +11,6 @@ const KINDS: ActivityKind[] = ['initial', 'action', 'decision', 'fork', 'final']
 
 /** 证据：工作区相对路径 + 1 起的起止行（含两端），桌面端据此点图跳代码 */
 export type ActivityEvidence = { path: string; startLine: number; endLine: number };
-
-/** 字符数上限：分支文字是一行短标签 */
-const LABEL_MAX_CHARS = 40;
-
-/** 一段文字过闸：先折空白（图里文字都是一行），再查空 */
-function textProblem(raw: unknown, subject: string): { ok: true; text: string } | { ok: false; problem: string } {
-    const text = foldedText(raw);
-    if (!text) return { ok: false, problem: `${subject} is empty.` };
-    return { ok: true, text };
-}
-
-/** @param text 折过空白的名字 @param subject 报错里点名用 @returns 带空格的原因（含英文字母时放行）；干净时为 null */
-function spaceProblem(text: string, subject: string): string | null {
-    return !/[A-Za-z]/.test(text) && /\s/.test(text) ? `${subject} contains a space — Chinese text joins words directly.` : null;
-}
-
-/**
- * 名字与图上文字过闸：活动正文、泳道名、连线标签、标题共用这把尺子
- * 标点一律不许；含英文字母时词间空格照留，纯中文不写空格
- * @param text 折过空白的正文 @param subject 报错里点名用
- * @returns 不合格原因；干净时为 null
- */
-function captionProblem(text: string, subject: string): string | null {
-    if (/\p{P}/u.test(text)) return `${subject} must not contain punctuation.`;
-    return spaceProblem(text, subject);
-}
 
 /**
  * id 过闸：只查非空——id 不进图，长度与字符没有观感可言；唯一性由 claimId 把关
@@ -87,10 +61,10 @@ function claimId(taken: Set<string>, id: string, what: 'node' | 'lane'): string 
 
 /**
  * 泳道表：可选；坏泳道跳过，能画的照收。id 唯一，名字可以重（同名泳道靠 id 分开）
- * @param raw 参数原样 @param laneIds 泳道 id 表 @param rules 规则开关 @param error 问题收集器
+ * @param raw 参数原样 @param laneIds 泳道 id 表 @param error 问题收集器
  * @returns 能画的泳道
  */
-function readLanes(raw: { id: string; name: string }[] | undefined, laneIds: Set<string>, rules: RuleSet, error: ValidationIssue[]): ActivityLane[] {
+function readLanes(raw: { id: string; name: string }[] | undefined, laneIds: Set<string>, error: ValidationIssue[]): ActivityLane[] {
     /* 01 泳道名单 */
     if (raw === undefined) return [];
 
@@ -104,18 +78,16 @@ function readLanes(raw: { id: string; name: string }[] | undefined, laneIds: Set
             continue;
         }
 
-        /* 03 泳道名非空、不许标点/中文空格 */
-        const name = textProblem(item.name, 'a lane name');
-        if (!name.ok) { error.push({ info: name.problem, id: null }); continue; }
-        if (rules('lane-name-chars')) {
-            const chars = captionProblem(name.text, `lane "${name.text}"`);
-            if (chars) error.push({ info: chars, id: id.text });
-        }
+        /* 03 泳道名 */
+        const name = foldedText(item.name);
+        if (!name) { error.push({ info: 'a lane name is empty.', id: null }); continue; }
+        const problem = captionProblem(name, `lane "${name}"`);
+        if (problem) error.push({ info: problem, id: id.text });
 
         /* 04 泳道 id 唯一 */
         const clash = claimId(laneIds, id.text, 'lane');
         if (clash) { error.push({ info: clash, id: id.text }); continue; }
-        list.push({ id: id.text, name: name.text });
+        list.push({ id: id.text, name });
     }
     return list;
 }
@@ -158,7 +130,6 @@ export type ActivityEdge = Omit<NonNullable<ActivitySchema['edges']>[number], 'l
 /**
  * 校验并消毒结构化入参：先确认 JSON 是个对象，再按编号逐条过闸，坏项跳过，剩下的照常出图
  * @param raw 工具参数原样（运行时才知道长什么样）
- * @param rules 规则开关（默认读设置页那份）
  * @returns 清洗后的 spec 与两份问题表
  */
 export function activityValidation(raw: unknown): ValidationOutcome<ActivitySchema> {
@@ -181,7 +152,7 @@ export function activityValidation(raw: unknown): ValidationOutcome<ActivitySche
 
     /* 01–04 泳道 */
     const laneIds = new Set<string>();
-    const lanes = readLanes(input.lanes, laneIds, rules, error);
+    const lanes = readLanes(input.lanes, laneIds, error);
     validInput.lanes = lanes
 
     const nodeIds = new Set<string>();
@@ -201,19 +172,13 @@ export function activityValidation(raw: unknown): ValidationOutcome<ActivitySche
             continue;
         }
 
-        /* 07–09 文字只属于活动：action 必填、宽 ≤24（汉字算 2）、不许标点/中文空格；其余不带字 */
+        /* 07–09 只有活动节点需要文字 */
         let text: string | null = null;
         const given = foldedText(item.text);
         if (kind === 'action') {
             if (!given) error.push({ info: `node "${id.text}" needs a non-empty text.`, id: id.text });
-            else {
-                if (rules('text-chars')) {
-                    const chars = captionProblem(given, `text of node "${id.text}"`);
-                    if (chars) error.push({ info: chars, id: id.text });
-                }
-                if (rules('text-width') && textWidth(given) > 24)
-                    error.push({ info: `text of node "${id.text}" is too long — keep action names to 12 Chinese characters or 24 letters.`, id: id.text });
-            }
+            const problem = captionProblem(given, `text of node "${id.text}"`);
+            if (problem) error.push({ info: problem, id: id.text });
             /* 空文字也照画（空框），不拿 id 顶替——手改区要能看见「这条没写文字」 */
             text = given;
         } else if (given && rules('action-only-text')) {
@@ -273,19 +238,9 @@ export function activityValidation(raw: unknown): ValidationOutcome<ActivitySche
         /* 22 decision 的每条出边都得说清走哪一支 */
         if (rules('decision-label') && source.kind === 'decision' && !labelRaw)
             error.push({ info: `edge from decision "${from}" needs a label — a branch must say where it goes.`, id: edgeKey(from, to) });
-        let label: string | null = null;
-        if (labelRaw) {
-            /* 23–25 分支标签：≤40 字符、decision 出边宽 ≤16（汉字算 2）、不许标点/中文空格 */
-            if (rules('label-length') && labelRaw.length > LABEL_MAX_CHARS)
-                error.push({ info: `label of edge "${from}" -> "${to}" is over ${LABEL_MAX_CHARS} chars.`, id: edgeKey(from, to) });
-            if (rules('label-width') && source.kind === 'decision' && textWidth(labelRaw) > 16)
-                error.push({ info: `label "${labelRaw}" of edge "${from}" -> "${to}" is too long — keep branch labels to 8 Chinese characters or 16 letters.`, id: edgeKey(from, to) });
-            if (rules('label-chars')) {
-                const chars = captionProblem(labelRaw, `label of edge "${from}" -> "${to}"`);
-                if (chars) error.push({ info: chars, id: edgeKey(from, to) });
-            }
-            label = labelRaw;
-        }
+        const label = labelRaw || null;
+        const problem = captionProblem(labelRaw, `label of edge "${from}" -> "${to}"`);
+        if (problem) error.push({ info: problem, id: edgeKey(from, to) });
         edges.push({ from, to, label, evidence: evidence.ok ? evidence.evidence : null });
     }
 

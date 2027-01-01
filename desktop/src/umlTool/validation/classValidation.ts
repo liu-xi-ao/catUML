@@ -1,6 +1,6 @@
-import { ruleSet, type RuleSet } from './ruleSettings.ts';
+import { ruleSet } from './ruleSettings.ts';
 import type { ValidationIssue, ValidationOutcome } from './validation.ts';
-import { foldedText, textWidth, edgeKey } from './utils.ts';
+import { foldedText, cleanText, edgeKey } from './utils.ts';
 import * as v from 'valibot'
 
 /** 关系六种：泛化/实现（空心三角）、组合/聚合（菱形）、关联、依赖（虚线箭头） */
@@ -9,48 +9,8 @@ export type ClassRelationKind = 'generalize' | 'implement' | 'compose' | 'aggreg
 /** 可见性三档 → UML 记号 */
 const MARKER: Record<string, string> = { public: '+', private: '-', protected: '#' };
 
-/** 类名与成员共用一道闸：空白，以及会搅乱 id、XML 属性与成员语法的记号 */
-const IDENT_FORBIDDEN = /[\s{}()"<>|:;,#\\]|[\u0000-\u001f]/;
-/** 宽度上限：10 个汉字或 20 个字母——汉字记 2、其余记 1，折成同一根尺子 */
-const IDENT_MAX_WIDTH = 20;
-/** 标签/多重性里不许带的：引号会收掉多重性、冒号会截断关系标签 */
-const LABEL_FORBIDDEN = /["\n\r]|[\u0000-\u001f]/;
 /** 节点 id 的形状：不带空白与引号、尖括号、反斜杠、&；其余（汉字、点、冒号）都放行 */
 const ID_OK = /^[^\s"<>&\\]+$/u;
-
-/**
- * 名字兜底：剥掉渲染器认不了的字符、超宽截断，保证坏名字也能落进图里
- * @param text 折过空白的原名 @param fallback 剥空时的替身
- * @returns 能画的名字
- */
-function renderableName(text: string, fallback: string): string {
-    const cleaned = text.replace(new RegExp(IDENT_FORBIDDEN.source, 'g'), '');
-    let out = '';
-    let width = 0;
-    for (const ch of cleaned) {
-        const w = /[㐀-䶿一-鿿]/.test(ch) ? 3 : 1;
-        if (width + w > IDENT_MAX_WIDTH) break;
-        out += ch;
-        width += w;
-    }
-    return out || fallback;
-}
-
-/**
- * 一段文本过闸：折空白后查空（结构必须）、查宽、查字符（后两条受规则开关控制）
- * @param raw 原文 @param what 点名用（错误里说清楚是谁不合格）
- * @param checks 宽度与字符这两条规则此刻开不开
- * @returns 合格带折好的正文；不合格带英文原因
- */
-function textProblem(raw: unknown, what: string, checks: { length: boolean; chars: boolean }): { ok: true; text: string } | { ok: false; problem: string } {
-    const text = foldedText(raw);
-    if (!text) return { ok: false, problem: `${what} is empty` };
-    if (checks.length && textWidth(text) > IDENT_MAX_WIDTH)
-        return { ok: false, problem: `${what} "${text.slice(0, 20)}…" is too long — keep it to 10 Chinese characters or 20 letters` };
-    if (checks.chars && IDENT_FORBIDDEN.test(text))
-        return { ok: false, problem: `${what} "${text}" contains a forbidden character — whitespace or any of {}()"<>|:;,#\\` };
-    return { ok: true, text };
-}
 
 /**
  * 一个类连同祖先的成员名：属性与方法同名同算（多重继承时两两比对的就是这份）
@@ -394,14 +354,13 @@ type RawMember = {
 
 /**
  * 读一仓成员：名字过闸，坏成员跳过、坏类型/参数剥掉；返回能画的那份
- * @param rawList 参数原样 @param what 点名用 @param rules 规则开关 @param error 问题收集器
+ * @param rawList 参数原样 @param what 点名用 @param error 问题收集器
  * @param id 所属类的 id（成员问题点亮那颗类）
  * @returns 成员草稿
  */
 function readMembers(rawList: RawMember[] | undefined,
-    what: string, rules: RuleSet, error: ValidationIssue[], id: string): MemberDraft[] {
+    what: string, error: ValidationIssue[], id: string): MemberDraft[] {
     if (rawList === undefined) return [];
-    /* 09 成员：名字/类型宽 ≤20（汉字算 2）、禁用空白与 {}()"<>|:;,#\ 及控制字符 */
     const list: MemberDraft[] = [];
     for (const item of rawList) {
         let visibility = item.visibility;
@@ -409,23 +368,14 @@ function readMembers(rawList: RawMember[] | undefined,
             error.push({ info: `${what} visibility must be public / private / protected, got '${String(item.visibility)}'.`, id });
             visibility = 'public';
         }
-        const checked = textProblem(item.name, `${what} name`, { length: rules('member-length'), chars: rules('member-chars') });
-        if (!checked.ok) error.push({ info: `${checked.problem}.`, id });
-        const name = checked.ok ? checked.text : renderableName(foldedText(item.name), `${what === 'a method' ? 'method' : 'member'}${list.length + 1}`);
-        if (!name) continue;
+        const name = cleanText(item.name, `${what} name`, error, id)
+            || `${what === 'a method' ? 'method' : 'member'}${list.length + 1}`;
 
         let extra: string | null = null;
         const typeRaw = foldedText(item.type);
         const returnRaw = foldedText(item.returnType);
-        if (typeRaw) {
-            const type = textProblem(item.type, `${what} type`, { length: rules('member-length'), chars: rules('member-chars') });
-            if (!type.ok) error.push({ info: `${type.problem}.`, id });
-            extra = type.ok ? type.text : renderableName(typeRaw, 'type');
-        } else if (returnRaw) {
-            const returnType = textProblem(item.returnType, `${what} return type`, { length: rules('member-length'), chars: rules('member-chars') });
-            if (!returnType.ok) error.push({ info: `${returnType.problem}.`, id });
-            extra = returnType.ok ? returnType.text : renderableName(returnRaw, 'type');
-        }
+        if (typeRaw) extra = cleanText(typeRaw, `${what} type`, error, id) || 'type';
+        else if (returnRaw) extra = cleanText(returnRaw, `${what} return type`, error, id) || 'type';
         list.push({ visibility: MARKER[visibility]!, name, extra, params: item.params });
     }
     return list;
@@ -433,23 +383,16 @@ function readMembers(rawList: RawMember[] | undefined,
 
 /**
  * 方法参数过闸：paramName 与可空的 paramType 分别校验，坏名字清洗后照画
- * @param rawParams 参数原样 @param rules 规则开关 @param error 问题收集器 @param id 所属类的 id
+ * @param rawParams 参数原样 @param error 问题收集器 @param id 所属类的 id
  * @returns 合格参数表
  */
-function readParams(rawParams: RawParam[] | undefined, rules: RuleSet, error: ValidationIssue[],
+function readParams(rawParams: RawParam[] | undefined, error: ValidationIssue[],
     id: string): RawParam[] {
     const params: RawParam[] = [];
     for (const p of rawParams ?? []) {
-        const nameCheck = textProblem(p.paramName, 'a param name', { length: rules('member-length'), chars: rules('member-chars') });
-        if (!nameCheck.ok) error.push({ info: `${nameCheck.problem}.`, id });
-        const paramName = nameCheck.ok ? nameCheck.text : renderableName(foldedText(p.paramName), '');
+        const paramName = cleanText(p.paramName, 'a param name', error, id);
         const typeRaw = foldedText(p.paramType);
-        let paramType: string | undefined;
-        if (typeRaw) {
-            const typeCheck = textProblem(p.paramType, 'a param type', { length: rules('member-length'), chars: rules('member-chars') });
-            if (!typeCheck.ok) error.push({ info: `${typeCheck.problem}.`, id });
-            paramType = typeCheck.ok ? typeCheck.text : renderableName(typeRaw, 'type');
-        }
+        const paramType = typeRaw ? cleanText(typeRaw, 'a param type', error, id) || 'type' : undefined;
         if (!paramName && !paramType) continue;
         params.push({ paramName, ...(paramType === undefined ? {} : { paramType }) });
     }
@@ -536,10 +479,7 @@ export function classValidation(raw: unknown): ValidationOutcome<ClassSchema> {
             error.push({ info: 'a class name is empty', id: idHint });
             continue;
         }
-        /* 02–03 类名：宽 ≤20（汉字算 2）、禁用空白与 {}()"<>|:;,#\ 及控制字符 */
-        const checked = textProblem(item.name, 'a class name', { length: rules('name-length'), chars: rules('name-chars') });
-        if (!checked.ok) error.push({ info: `${checked.problem}.`, id: idHint });
-        const name = checked.ok ? checked.text : renderableName(original, `class${classes.length + 1}`);
+        const name = cleanText(original, 'a class name', error, idHint) || `class${classes.length + 1}`;
 
         /* 04 类 id：模型给的合格且未占用就用；缺失（老源）静默补 C1/C2…，写坏了或撞了就报一句再补 */
         const explicit = Boolean(wanted && ID_OK.test(wanted) && !usedIds.has(wanted) && !idOf.has(wanted));
@@ -577,14 +517,14 @@ export function classValidation(raw: unknown): ValidationOutcome<ClassSchema> {
         }
 
         /* 07 属性与方法：成员问题都点亮这颗类 */
-        const attributes = readMembers(item.attributes, 'an attribute', rules, error, id);
-        const methods = readMembers(item.methods, 'a method', rules, error, id);
+        const attributes = readMembers(item.attributes, 'an attribute', error, id);
+        const methods = readMembers(item.methods, 'a method', error, id);
         classes.push({
             id, name, type,
             attributes: attributes.map(a => ({ visibility: a.visibility, name: a.name, ...(a.extra === null ? {} : { type: a.extra }) })),
             methods: methods.map(m => ({
                 visibility: m.visibility, name: m.name,
-                params: readParams(m.params, rules, error, id),
+                params: readParams(m.params, error, id),
                 ...(m.extra === null ? {} : { returnType: m.extra }),
             })),
         });
@@ -636,25 +576,14 @@ export function classValidation(raw: unknown): ValidationOutcome<ClassSchema> {
             error.push({ info: `"${fromName}" and "${toName}" already have a relation — keep one per pair.`, id });
         pairs.add(pair);
 
-        /* 13 关系标签：不许引号与控制字符 */
-        let label = foldedText(item.label) || null;
-        if (rules('label-chars') && label && LABEL_FORBIDDEN.test(label)) {
-            error.push({ info: `relations label "${label}" contains a forbidden character.`, id });
-            label = label.replace(/["\n\r]/g, ' ').trim() || null;
-        }
-        /* 14 两端多重性：不许引号与控制字符 */
-        const mult = (rawMult: string | undefined): string | null => {
-            const text = foldedText(rawMult) || null;
-            if (!text || !rules('mult-chars') || !LABEL_FORBIDDEN.test(text)) return text;
-            error.push({ info: `a multiplicity "${text}" contains a forbidden character.`, id });
-            return text.replace(/["\n\r]/g, ' ').trim() || null;
-        };
-        const fromMult = mult(item.fromMult), toMult = mult(item.toMult);
+        /* 只校验关系标签，两端多重性原样保留。 */
+        const { fromMult, toMult } = item;
+        const label = foldedText(item.label) && cleanText(item.label, 'relation label', error, id);
         relations.push({
             from, to, kind: item.kind, isVirtual: item.isVirtual === true,
-            ...(label === null ? {} : { label }),
-            ...(fromMult === null ? {} : { fromMult }),
-            ...(toMult === null ? {} : { toMult }),
+            ...(label ? { label } : {}),
+            ...(fromMult === undefined ? {} : { fromMult }),
+            ...(toMult === undefined ? {} : { toMult }),
         });
     }
     validInput.relations &&= relations;

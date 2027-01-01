@@ -1,4 +1,4 @@
-import { descriptionOf, type PromptDefaults } from './promptStore.ts';
+import { descriptionOf, TEXT_RULE, type PromptDefaults } from './promptStore.ts';
 import { EVIDENCE_PROPERTY, renderAndSaveDiagram, type WorkerTool } from './toolShared.ts';
 import { APP_NAME } from '../../brand.ts';
 
@@ -24,10 +24,10 @@ export const flowPrompt: PromptDefaults = {
     constraints:
         'You must follow the following constraints: ' +
         '1. Exactly one start node; at most 200 nodes; at most 400 edges. ' +
-        '2. Node ids are non-empty and at most 40 chars, and must be unique; every edge refers to declared node ids. ' +
-        '3. Every node except start carries text of 1-120 chars; an edge label is optional and 1-40 chars. ' +
+        '2. Node ids must be non-empty and unique; every edge refers to declared node ids. ' +
+        '3. Every node except start carries non-empty text; edge labels are optional. ' +
         '4. No self-loops and no duplicate edges. ' +
-        '5. Texts, labels and names may contain any characters (line breaks are folded into spaces); control characters are rejected.',
+        `5. ${TEXT_RULE}`,
 };
 
 export const renderFlowchart: WorkerTool = {

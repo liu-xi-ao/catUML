@@ -1,4 +1,5 @@
 import { DIAGRAM_KIND_NAMES } from "../kinds";
+import { captionProblem } from './utils.ts';
 import { activityValidation, type ActivitySchema } from "./activityValidation";
 import { classValidation, type ClassSchema } from "./classValidation";
 import { erValidation, type ErSchema } from "./erValidation";
@@ -60,7 +61,7 @@ export function validation(raw: unknown): CheckedDiagram | ValidationOutcome<nev
 
     const { spec, error, warnings } = result;
     if (!spec) return { spec: null, error, warnings };
-    if (spec.title && /[,.，。、]/.test(spec.title))
-        warnings.push({ info: `Title usually doesn't contain comma and period and '、', please consider to rename it`, id: null });
+    const titleProblem = captionProblem(spec.title ?? '', 'Title');
+    if (titleProblem) error.push({ info: titleProblem, id: null });
     return { input: raw, spec, error, warnings };
 }

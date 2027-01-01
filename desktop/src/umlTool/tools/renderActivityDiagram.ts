@@ -1,6 +1,6 @@
 import { ruleSet } from '../validation/ruleSettings.ts';
 import { readWorkspaceText } from '../../mcpWorker/store.ts';
-import { descriptionOf, type PromptDefaults } from './promptStore.ts';
+import { descriptionOf, TEXT_RULE, type PromptDefaults } from './promptStore.ts';
 import { EVIDENCE_PROPERTY, renderAndSaveDiagram, type WorkerTool } from './toolShared.ts';
 import { APP_NAME } from '../../brand.ts';
 
@@ -29,12 +29,12 @@ export const activityPrompt: PromptDefaults = {
     constraints:
         'You must follow the following constraints: ' +
         '1. Exactly one initial node and at least one end node. ' +
-        '2. A decision takes exactly one incoming edge and branches into at least two outgoing edges; to merge flows use a fork bar (multiple in, one out). Every edge originating from a \'decision\' must carry a label (no more than 8 Chinese characters or 16 letters), explaining where the branch goes, and the label must be a verb-object phrase, a modifier-head phrase, or a locative phrase. If a branch covers multiple cases, name the branch itself rather than enumerating these cases one by one. Labels on other edges are optional. ' +
+        '2. A decision takes exactly one incoming edge and branches into at least two outgoing edges; to merge flows use a fork bar (multiple in, one out). Every edge originating from a \'decision\' must carry a label explaining where the branch goes, and the label must be a verb-object phrase, a modifier-head phrase, or a locative phrase. If a branch covers multiple cases, name the branch itself rather than enumerating these cases one by one. Labels on other edges are optional. ' +
         '3. When swimlanes are declared, every action, decision, and fork must specify its swimlane; an automatically added final sits in the swimlane of the node it ends. ' +
         '4. Swimlane ids are unique and node ids are unique among nodes; every node\'s lane must name a declared lane id; the from/to of each edge must specify declared node ids; self-loops are not allowed, and duplicate edges are not allowed. ' +
-        '5. Action names must be no more than 12 characters or 24 letters. Labels and node ids must not duplicate. ' +
+        '5. Each action needs non-empty text. Outgoing labels on the same decision must be distinct. ' +
         '6. An action is a step in a business process, written as a verb phrase (e.g., "verify order"), rather than an internal system processing step such as "execute SQL statement". ' +
-        '7. The names of all elements must not contain punctuation or spaces in Chinese and must not contain punctuation when English letters are included.',
+        `7. ${TEXT_RULE}`,
 };
 
 /** 证据文件检查最多报几条：一张图的证据可能很多，回执别刷屏 */
@@ -124,7 +124,7 @@ export const renderActivityDiagram: WorkerTool = {
                         from: { type: 'string', description: 'Source node id.' },
                         to: { type: 'string', description: 'Target node id.' },
                         label: {
-                            type: 'string', description: 'One short verbal phrase on the line with no spaces, e.g. \'通过\' or ' +
+                            type: 'string', description: 'A verbal phrase on the line, e.g. \'通过\' or ' +
                                 "'预约成功'. Required when from is a decision."
                         },
                         evidence: EVIDENCE_PROPERTY,

@@ -5,7 +5,10 @@
  */
 
 import type { DiagramKind } from '../kinds.ts';
+import { FORBIDDEN_TEXT_CHARS } from '../validation/utils.ts';
 import { readBridge, writeBridge } from '../../tauri.ts';
+
+export const TEXT_RULE = `The title and all displayed text must not contain any of these characters: ${[...FORBIDDEN_TEXT_CHARS].map(ch => `'${ch}'`).join(' ')}.`;
 
 /** 可编辑的三段 */
 export type PromptPart = 'usage' | 'guide' | 'constraints';

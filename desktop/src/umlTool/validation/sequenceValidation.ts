@@ -1,6 +1,5 @@
-import { ruleSet, type RuleSet } from './ruleSettings.ts';
 import type { ValidationIssue, ValidationOutcome } from './validation.ts';
-import { foldedText } from './utils.ts';
+import { foldedText, cleanText } from './utils.ts';
 import * as v from 'valibot'
 
 /** 消息三类：同步（实线 + 实心三角）、返回（虚线 + 开放箭头）、异步（实线 + 开放箭头） */
@@ -59,8 +58,6 @@ export function numberSequenceSteps(steps: SeqStep[]): SeqStep[] {
     return walk(steps);
 }
 
-const TEXT_FORBIDDEN = /[，。,.、]/;
-
 /** @param operator 片段种类原文 @returns 是不是 FRAGMENT_RULE 里的种类 */
 const isSeqFragmentKind = (operator: string): operator is SeqFragmentKind => Object.prototype.hasOwnProperty.call(FRAGMENT_RULE, operator);
 
@@ -87,38 +84,6 @@ export function sequenceStepsOf(nodes: Node[] | undefined): SeqStep[] {
         return out;
     };
     return numberSequenceSteps(convert(nodes ?? []));
-}
-
-/**
- * 一段文本过闸：折空白后查空（结构必须）、查长、查字符（后两条受规则开关控制）
- * @param raw 原文 @param what 点名用（错误里说清楚是谁不合格）
- * @param forbidden 不许带的字符集 @param maxChars 长度上限
- * @param checks 长度与字符这两条规则此刻开不开
- * @returns 合格带折好的正文；不合格带英文原因
- */
-function textProblem(raw: unknown, what: string, forbidden: RegExp, maxChars: number, checks: { length: boolean; chars: boolean }): { ok: true; text: string } | { ok: false; problem: string } {
-    const text = foldedText(raw);
-    if (!text) return { ok: false, problem: `${what} is empty` };
-    if (checks.length && text.length > maxChars) return { ok: false, problem: `${what} "${text.slice(0, 30)}…" is over ${maxChars} chars` };
-    if (checks.chars && forbidden.test(text)) return { ok: false, problem: `${what} "${text}" contains a forbidden character` };
-    return { ok: true, text };
-}
-
-/**
- * 一段文本过闸，并把渲染器认不了的字符剥掉：画得出来优先，问题照报
- * @param raw 原文 @param what 点名用 @param forbidden 不许带的字符集 @param maxChars 长度上限
- * @param checks 规则开关 @param error 问题收集器 @param id 要点亮的那一件
- * @returns 清洗后的正文（可能为空串）
- */
-function cleanText(raw: unknown, what: string, forbidden: RegExp, maxChars: number, checks: { length: boolean; chars: boolean },
-    error: ValidationIssue[], id: string | null): string {
-    const checked = textProblem(raw, what, forbidden, maxChars, checks);
-    if (checked.ok) return checked.text;
-    error.push({ info: `${checked.problem}.`, id });
-    const global = new RegExp(forbidden.source, forbidden.flags.includes('g') ? forbidden.flags : `${forbidden.flags}g`);
-    let text = foldedText(raw).replace(global, '');
-    if (checks.length && text.length > maxChars) text = [...text].slice(0, maxChars).join('');
-    return text;
 }
 
 /** @param path 步骤下标链 @returns 问题里点亮这一步/片段的 id */
@@ -201,13 +166,12 @@ function nodeSchema(): v.GenericSchema<Node> {
 /**
  * 交互框某一段的标签过闸：空串按没写算
  * @param raw 原标签 @param what 点名用 @param id 要点亮的那一件
- * @param rules 规则开关 @param error 问题收集器
+ * @param error 问题收集器
  * @returns 清洗后的标签；空串或清洗后为空给 null
  */
-function sectionLabel(raw: string, what: string, id: string, rules: RuleSet, error: ValidationIssue[]): string | null {
+function sectionLabel(raw: string, what: string, id: string, error: ValidationIssue[]): string | null {
     if (!foldedText(raw)) return null;
-    return cleanText(raw, what, TEXT_FORBIDDEN, 80,
-        { length: rules('fragment-length'), chars: rules('fragment-chars') }, error, id) || null;
+    return cleanText(raw, what, error, id) || null;
 }
 
 const InputSchema = v.strictObject({
@@ -225,7 +189,6 @@ export type SeqSchema = v.InferOutput<typeof InputSchema>
 
 /** 返回清洗后的 spec 与两份问题表 */
 export function sequenceValidation(raw: unknown): ValidationOutcome<SeqSchema> {
-    const rules = ruleSet('sequence');
 
     /* 00 入参是 JSON 对象：数组、null 与标量都不是一张图 */
     const result = v.safeParse(InputSchema, raw);
@@ -249,9 +212,7 @@ export function sequenceValidation(raw: unknown): ValidationOutcome<SeqSchema> {
     for (const item of input.participants ?? []) {
         const wanted = foldedText(item.id);
 
-        /* 02 参与者标签：非空、≤64 字符、不许，。、,. */
-        const label = cleanText(item.label, 'a participant label', TEXT_FORBIDDEN, 64,
-            { length: rules('participant-length'), chars: rules('participant-chars') }, error, wanted || null);
+        const label = cleanText(item.label, 'a participant label', error, wanted || null);
         if (!label) continue;
 
         /* 03 参与者标签不许重 */
@@ -273,14 +234,14 @@ export function sequenceValidation(raw: unknown): ValidationOutcome<SeqSchema> {
         idByLabel.set(label, id);
         idByLabel.set(id, id);
 
-        /* 05 标签被清洗/截断过时，模型写的原名也认到同一位——消息不至于因此整条丢掉 */
+        /* 05 标签被清洗后，原名仍能指向同一位参与者 */
         const original = foldedText(item.label);
         if (original && original !== label) idByLabel.set(original, id);
         participants.push({ id, kind, label });
     }
 
     /* 06–11 步骤：逐条见 readSteps（消息两端 / 正文，片段种类 / 段标签） */
-    const steps = validateSteps(input.steps ?? [], 'steps', [], idByLabel, rules, error);
+    const steps = validateSteps(input.steps ?? [], 'steps', [], idByLabel, error);
 
     const spec = { ...input, participants, steps };
     return { spec, error, warnings };
@@ -292,11 +253,11 @@ export function sequenceValidation(raw: unknown): ValidationOutcome<SeqSchema> {
  * @param rawSteps 已通过 schema 的步骤
  * @param path 点名用的路径（`steps[2].steps` 这样一路拼下来）
  * @param indexes 步骤下标链（问题 id 用）
- * @param idByLabel 参与者标签 / id → id @param rules 规则开关 @param error 问题收集器
+ * @param idByLabel 参与者标签 / id → id @param error 问题收集器
  * @returns 这一层能画的步骤
  */
 function validateSteps(rawSteps: Node[], path: string, indexes: number[],
-    idByLabel: Map<string, string>, rules: RuleSet, error: ValidationIssue[]): Node[] {
+    idByLabel: Map<string, string>, error: ValidationIssue[]): Node[] {
     const steps: Node[] = [];
     for (let i = 0; i < rawSteps.length; i++) {
         const item = rawSteps[i]!;
@@ -311,9 +272,7 @@ function validateSteps(rawSteps: Node[], path: string, indexes: number[],
                 error.push({ info: `${at} refers to unknown participant "${!from ? foldedText(item.from) : foldedText(item.to)}". Known participants: ${[...idByLabel.keys()].join(', ')}.`, id });
                 continue;
             }
-            /* 08 消息正文：非空、≤120 字符、不许 ，。、,. 清洗后为空给 … */
-            const text = cleanText(item.text, `${at}.text`, TEXT_FORBIDDEN, 120,
-                { length: rules('message-length'), chars: rules('message-chars') }, error, id) || '…';
+            const text = cleanText(item.text, `${at}.text`, error, id) || '…';
             steps.push({ from, to, kind: item.kind, text });
             continue;
         }
@@ -322,22 +281,21 @@ function validateSteps(rawSteps: Node[], path: string, indexes: number[],
         if ('branch' in item) {
             if (item.operator === 'alt') {
                 const branch = item.branch.map((one, j) => ({
-                    condition: sectionLabel(one.condition, `${at}.branch[${j}].condition`, id, rules, error) ?? '',
-                    steps: validateSteps(one.steps, `${at}.branch[${j}].steps`, [...stepPath, j], idByLabel, rules, error),
+                    condition: sectionLabel(one.condition, `${at}.branch[${j}].condition`, id, error) ?? '',
+                    steps: validateSteps(one.steps, `${at}.branch[${j}].steps`, [...stepPath, j], idByLabel, error),
                 }));
                 steps.push({ operator: 'alt', branch });
             } else {
                 const branch = item.branch.map((one, j) => ({
-                    steps: validateSteps(one.steps, `${at}.branch[${j}].steps`, [...stepPath, j], idByLabel, rules, error),
+                    steps: validateSteps(one.steps, `${at}.branch[${j}].steps`, [...stepPath, j], idByLabel, error),
                 }));
                 steps.push({ operator: 'par', branch });
             }
             continue;
         }
 
-        /* 10 单段交互框的 label：≤80 字符、不许 ，。、,. */
-        const label = sectionLabel(item.label, `${at}.label`, id, rules, error) ?? '';
-        const nested = validateSteps(item.steps, `${at}.steps`, [...stepPath, 0], idByLabel, rules, error);
+        const label = sectionLabel(item.label, `${at}.label`, id, error) ?? '';
+        const nested = validateSteps(item.steps, `${at}.steps`, [...stepPath, 0], idByLabel, error);
         steps.push({ operator: item.operator, label, steps: nested });
     }
     return steps;

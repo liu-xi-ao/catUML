@@ -1,4 +1,4 @@
-import { descriptionOf, type PromptDefaults } from './promptStore.ts';
+import { descriptionOf, TEXT_RULE, type PromptDefaults } from './promptStore.ts';
 import { EVIDENCE_PROPERTY, renderAndSaveDiagram, type WorkerTool } from './toolShared.ts';
 import { APP_NAME } from '../../brand.ts';
 
@@ -25,8 +25,7 @@ export const erPrompt: PromptDefaults = {
         'You must follow the following constraints: ' +
         '1. At least one entity, each with its own non-empty id (e.g. E1); every relation lists exactly the two ends by entity id, the two ends must differ, and a relation pointing at an unknown entity id is rejected. ' +
         '2. cardinality is one of 1:1 / 1:N / N:1 / N:M. ' +
-        '3. Labels are 1-80 chars, unique across entities, relations and attributes, and must not contain ' +
-        '( ) [ ] { } | " < > ; # \\ — rename such labels. Attribute names are labels too, so the same namespace and character rules apply.',
+        `3. Labels must be non-empty and unique across entities, relations and attributes. ${TEXT_RULE}`,
 };
 
 export const renderErDiagram: WorkerTool = {
@@ -46,7 +45,7 @@ export const renderErDiagram: WorkerTool = {
                     type: 'object',
                     properties: {
                         id: { type: 'string', description: 'Unique identity of the entity, such as E1; relations reference entities by this id.' },
-                        label: { type: 'string', description: 'Entity name, e.g. \'学生\'. No ( ) [ ] { } | " < > ; # \\.' },
+                        label: { type: 'string', description: "Entity name, e.g. '学生'." },
                         attributes: {
                             type: 'array',
                             description: "Ellipses hanging off this entity, e.g. ['学号', '姓名']. Omit for none.",
@@ -63,7 +62,7 @@ export const renderErDiagram: WorkerTool = {
                 items: {
                     type: 'object',
                     properties: {
-                        label: { type: 'string', description: 'Relationship name, e.g. \'选修\'. No ( ) [ ] { } | " < > ; # \\.' },
+                        label: { type: 'string', description: "Relationship name, e.g. '选修'." },
                         entities: {
                             type: 'array',
                             description: "Exactly the two ends, by entity id. '1:N' puts 1 at [0]'s side, N at [1]'s.",

@@ -1,4 +1,4 @@
-import { descriptionOf, type PromptDefaults } from './promptStore.ts';
+import { descriptionOf, TEXT_RULE, type PromptDefaults } from './promptStore.ts';
 import { EVIDENCE_PROPERTY, renderAndSaveDiagram, type WorkerTool } from './toolShared.ts';
 import { APP_NAME } from '../../brand.ts';
 
@@ -29,7 +29,7 @@ export const usecasePrompt: PromptDefaults = {
     constraints:
         'There are some constraints you must follow: ' +
         '1. Give every actor and use case a unique id (no whitespace); relations point at those ids. Labels may repeat. Actors relate to each other only by generalize, and generalization must not form a cycle. ' +
-        '2. Labels must be within 10 Chinese characters or 30 letters and must not contain ( ) | " < > ; # \\ — rename such labels. ' +
+        `2. Actor and use-case labels must be non-empty. ${TEXT_RULE} ` +
         '3. A typical use-case name should follow the pattern \'(adverbial) verb + (adjective) object\', i.e., a verb-object structure, where the verb may be preceded by an appropriate adverbial modifier and the object may be preceded by an attributive modifier.' +
         '4. You need to watch out for the \'CRUD\' issue in use-case definitions—create, read, update and delete should be consolidated into a single \'manage\' use case.' +
         '5. An actor that generalizes another actor inherits all of that actor\'s assoc lines — do not send an assoc for a use case the parent already participates in because that line has been drawn once at the parent.' +
@@ -53,7 +53,7 @@ export const renderUseCase: WorkerTool = {
                     type: 'object',
                     properties: {
                         id: { type: 'string', description: 'Unique node id, e.g. \'a1\'. No whitespace.' },
-                        label: { type: 'string', description: 'Actor label drawn under the figure. No ( ) | " < > ; # \\\\.' },
+                        label: { type: 'string', description: 'Actor label drawn under the figure.' },
                         evidence: EVIDENCE_PROPERTY,
                     },
                     required: ['id', 'label'],
@@ -66,7 +66,7 @@ export const renderUseCase: WorkerTool = {
                     type: 'object',
                     properties: {
                         id: { type: 'string', description: 'Unique node id, e.g. \'u1\'. No whitespace.' },
-                        label: { type: 'string', description: 'Use-case label drawn in the ellipse. No ( ) | " < > ; # \\\\.' },
+                        label: { type: 'string', description: 'Use-case label drawn in the ellipse.' },
                         evidence: EVIDENCE_PROPERTY,
                     },
                     required: ['id', 'label'],

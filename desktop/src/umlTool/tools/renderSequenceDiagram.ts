@@ -1,4 +1,4 @@
-import { descriptionOf, type PromptDefaults } from './promptStore.ts';
+import { descriptionOf, TEXT_RULE, type PromptDefaults } from './promptStore.ts';
 import { EVIDENCE_PROPERTY, renderAndSaveDiagram, type WorkerTool } from './toolShared.ts';
 import { APP_NAME } from '../../brand.ts';
 
@@ -22,25 +22,17 @@ export const sequencePrompt: PromptDefaults = {
         '\'entity\' (the durable data it works on). Every non-actor participant must be one of those three; ' +
         'they are drawn either as plain rectangles with the stereotype line or as the standard BCE icons, ' +
         'depending on the app style. ' +
-        'Labels must be unique — every message names its sender and receiver by that label. ' +
+        'Give each participant a unique id and use those ids for message endpoints. ' +
         'Messages: kind \'sync\' is a call — solid line, filled arrowhead; \'return\' is the reply — dashed line, ' +
         'open arrowhead; \'async\' is fire-and-forget — solid line, open arrowhead. ' +
-        'steps is ONE array in chronological order holding both messages and fragments; each entry is either ' +
-        '{step:\'message\', from, to, kind, text} or {step:\'fragment\', fragment, sections}. ' +
-        'Fragments are optional; each wraps the steps of one interaction. \'alt\' (alternative branches, ' +
-        'sections drawn after \'else\'), \'par\' (parallel, sections after \'and\') and \'critical\' (sections after ' +
-        '\'option\') take at least 2 sections; \'opt\' (one condition), \'loop\', \'break\' and \'rect\' take exactly 1. ' +
-        'A section is {label, steps}: label is the condition written on that branch line — required for ' +
-        'alt/par/critical, optional for the rest, and for \'rect\' it is the fill colour instead, given as an ' +
-        'rgb(...) triple like \'rgb(255,240,200)\' (omit it for the default fill). A section\'s steps may hold ' +
-        'fragments of their own, so fragments nest — a loop inside an alt is normal.\n',
+        'List messages {from, to, kind, text} and fragments together in chronological order in steps. ' +
+        'Use {operator, label, steps} for opt, loop, break or assert. For alt and par use {operator, branch}. ' +
+        'Each alt branch is {condition, steps}; each par branch is {steps}. Fragments can nest.\n',
     constraints:
         'You must follow the following constraints: ' +
         '1. At least one participant, and at least one message or fragment. ' +
-        '2. A participant label is 1-64 chars and may not hold : , ; < > @ | " \\ ; a message text is 1-120 and ' +
-        'may not hold # ; < > | " ; a fragment or section label is 1-80 and may not hold # ; < > | " ; line ' +
-        'breaks are folded to spaces. Reword the offending text, do not resend it as is. ' +
-        '3. alt, par and critical need at least 2 sections; opt, loop, break and rect take exactly 1; alt/par/critical sections must carry a label, the rest may omit it.',
+        `2. Participant labels and message text must be non-empty. ${TEXT_RULE} This includes fragment labels and branch conditions. ` +
+        '3. Both alt and par require at least two branches.',
 };
 
 export const renderSequenceDiagram: WorkerTool = {
@@ -65,7 +57,7 @@ export const renderSequenceDiagram: WorkerTool = {
                             description: 'participants in the activity',
                             enum: ['actor', 'boundary', 'control', 'entity'],
                         },
-                        label: { type: 'string', description: 'The name drawn under the figure or box, e.g. \'用户\' or \'订单服务\'. No : , ; < > @ | " \\.' },
+                        label: { type: 'string', description: "The name drawn under the figure or box, e.g. '用户' or '订单服务'." },
                         id: { type: 'string', description: 'unique id for participant, such as P1' },
                         evidence: EVIDENCE_PROPERTY,
                     },
@@ -100,7 +92,7 @@ export const renderSequenceDiagram: WorkerTool = {
                         description: "message kind",
                         enum: ['sync', 'return', 'async'],
                     },
-                    text: { type: 'string', description: 'step=message: the wording on the arrow, e.g. \'提交订单\'. No ,，.。' },
+                    text: { type: 'string', description: "The wording on the message arrow, e.g. '提交订单'." },
                     evidence: { ...EVIDENCE_PROPERTY, description: `step=message: ${EVIDENCE_PROPERTY.description}` },
                 },
                 required: ['from', 'to', 'kind', 'text'],

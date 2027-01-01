@@ -1,6 +1,6 @@
-import { ruleSet, type RuleSet } from './ruleSettings.ts';
+import { ruleSet } from './ruleSettings.ts';
 import type { ValidationIssue, ValidationOutcome } from './validation.ts';
-import { foldedText, textWidth } from './utils.ts';
+import { foldedText, cleanText } from './utils.ts';
 import * as v from 'valibot'
 
 /** 关系四种：泛化 from=子、to=父（箭头指父）；include/extend 的 from 是发起的那一个 */
@@ -16,48 +16,6 @@ export type UseCaseNode = { id: string; label: string };
 
 /** 节点 id 的形状：不带空白与引号、尖括号、反斜杠、&；其余（汉字、点、冒号）都放行 */
 const ID_OK = /^[^\s"<>&\\]+$/u;
-
-/** 标签不许带的字符：圆括号/竖线曾用于旧版 DSL 的双圆与边标签记号，其余字符也一并拦住——老源兼容，图上也不乱 */
-const LABEL_FORBIDDEN = /[()|"<>;#\\]|[\u0000-\u001f]/;
-
-/** 标签宽度上限：10 个汉字或 30 个字母——汉字按 3 个字母位算，两者折成同一条尺子 */
-const LABEL_MAX_WIDTH = 30;
-
-/**
- * 标签过闸：先折空白，再查空（结构必须）、查宽、查字符（后两条受规则开关控制）
- * @param raw 原始标签 @param rules 规则开关
- * @returns 合格带折好的正文；不合格带英文原因（不带句号，调用方拼前缀）
- */
-function labelProblem(raw: string, rules: RuleSet): { ok: true; text: string } | { ok: false; problem: string } {
-    const text = foldedText(raw);
-    if (!text) return { ok: false, problem: 'a label is empty' };
-    const width = textWidth(text);
-    if (rules('label-width') && width > LABEL_MAX_WIDTH) return { ok: false, problem: `label "${text}" is ${width} letters wide (one Chinese character counts as 3) — the limit is 10 Chinese characters or 30 letters; shorten it` };
-    if (rules('label-chars') && LABEL_FORBIDDEN.test(text)) return { ok: false, problem: `label "${text}" contains one of ( ) | " < > ; # \\` };
-    return { ok: true, text };
-}
-
-/**
- * 标签过闸并清洗：画得出来优先，问题照报
- * @param raw 原始标签 @param what 这份名单的名字（报错前缀） @param rules 规则开关
- * @param error 问题收集器 @param id 这颗节点在问题里要点亮的 id
- * @returns 能画的标签；空标签给 null
- */
-function cleanLabel(raw: string, what: string, rules: RuleSet, error: ValidationIssue[], id: string | null): string | null {
-    const checked = labelProblem(raw, rules);
-    if (checked.ok) return checked.text;
-    error.push({ info: `${what}: ${checked.problem}.`, id });
-    let text = foldedText(raw).replace(new RegExp(LABEL_FORBIDDEN.source, 'g'), '');
-    if (!text) return null;
-    let out = '', width = 0;
-    for (const ch of text) {
-        const w = /[㐀-䶿一-鿿]/.test(ch) ? 3 : 1;
-        if (width + w > LABEL_MAX_WIDTH) break;
-        out += ch;
-        width += w;
-    }
-    return out || null;
-}
 
 /**
  * 取一个没被占用的 id：模型给的合格且未占用就用它，否则按名单前缀补一个序号
@@ -83,11 +41,11 @@ function freshId(wanted: string, prefix: string, used: Set<string>, idOf: Map<st
 /**
  * 名单过闸：字符串或 {id, label, evidence} 都收；坏标签清洗或跳过，重名只报一句、照画
  * @param rawList 参数原样 @param what 名单的名字（错误里点名用） @param prefix 自动补 id 的前缀
- * @param rules 规则开关 @param safeOf 原标签 → 节点 id @param idOf 节点 id / 标签 → 节点 id
+ * @param safeOf 原标签 → 节点 id @param idOf 节点 id / 标签 → 节点 id
  * @param usedIds 全局已用 id @param seenLabels 标签 → 是否一直由唯一 id 认人 @param error 问题收集器
  * @returns 能画的节点表
  */
-function readNodes(rawList: (string | { id?: string; label: string })[] | undefined, what: string, prefix: string, rules: RuleSet, safeOf: Map<string, string>,
+function readNodes(rawList: (string | { id?: string; label: string })[] | undefined, what: string, prefix: string, safeOf: Map<string, string>,
     idOf: Map<string, string>, usedIds: Set<string>, seenLabels: Map<string, boolean>, error: ValidationIssue[]): UseCaseNode[] {
     const nodes: UseCaseNode[] = [];
     for (const item of rawList ?? []) {
@@ -97,8 +55,7 @@ function readNodes(rawList: (string | { id?: string; label: string })[] | undefi
         const original = foldedText(String(raw ?? ''));
         const wanted = record ? foldedText(String(record.id ?? '')) : '';
 
-        /* 02–04 标签：非空、宽 ≤30（汉字算 3、其余算 1）、禁用 ( ) | " < > ; # \ 与控制字符；问题点亮模型给的 id */
-        const label = cleanLabel(String(raw ?? ''), what, rules, error, wanted && ID_OK.test(wanted) ? wanted : null);
+        const label = cleanText(original, `${what}: label`, error, wanted && ID_OK.test(wanted) ? wanted : null);
         if (!label) continue;
 
         /* 05 标签跨名单唯一：两颗都靠唯一 id 认人时重名无妨；还有谁靠标签认人（老源）才报一句 */
@@ -155,7 +112,6 @@ export type UseCaseSchema = v.InferOutput<typeof InputSchema>
 /**
  * 校验并消毒结构化入参：先确认 JSON 是个对象，再按编号逐条过闸，坏项跳过、坏标签清洗，剩下的照常出图
  * @param raw 工具参数原样（运行时才知道长什么样）
- * @param rules 规则开关（默认读设置页那份）
  * @returns 清洗后的 spec 与两份问题表
  */
 export function useCaseValidation(raw: unknown): ValidationOutcome<UseCaseSchema> {
@@ -179,8 +135,8 @@ export function useCaseValidation(raw: unknown): ValidationOutcome<UseCaseSchema
     const idOf = new Map<string, string>();
 
     /* 01–05 两份名单：演员与用例共用同一套标签与 id 规则 */
-    const actors = readNodes(input.actors, 'actors', 'A', rules, safeOf, idOf, usedIds, seenLabels, error);
-    const useCases = readNodes(input.useCases, 'useCases', 'U', rules, safeOf, idOf, usedIds, seenLabels, error);
+    const actors = readNodes(input.actors, 'actors', 'A', safeOf, idOf, usedIds, seenLabels, error);
+    const useCases = readNodes(input.useCases, 'useCases', 'U', safeOf, idOf, usedIds, seenLabels, error);
     if (useCases.length === 0) error.push({ info: 'a use case diagram needs at least one use case.', id: null });
 
     /* id 与名字两张表：关系两端先认节点 id，认不出再按标签（老源）兜底 */

@@ -1,6 +1,6 @@
-import { ruleSet, type RuleSet } from './ruleSettings.ts';
+import { ruleSet } from './ruleSettings.ts';
 import type { ValidationIssue, ValidationOutcome } from './validation.ts';
-import { foldedText, textWidth, edgeKey } from './utils.ts';
+import { foldedText, textProblem, captionProblem, edgeKey } from './utils.ts';
 import * as v from 'valibot'
 
 /** 四态：开始点 / 处理框（矩形）/ 判断框（菱形）/ 输入输出框（平行四边形）；终点由解析统一补 */
@@ -11,31 +11,6 @@ const KINDS: FlowchartKind[] = ['start', 'process', 'decision', 'io'];
 
 /** 上限：超了就是把整张图当一段文字塞进来 */
 const MAX_NODES = 200, MAX_EDGES = 400;
-
-/** 长度的三档：框里文字要成句，线上与名字只是短标签 */
-const TEXT_MAX_CHARS = 120, LABEL_MAX_CHARS = 40, ID_MAX_CHARS = 40;
-
-/**
- * 一段文字过闸：先折空白，再查空（结构必须）、查长、查控制字符（后两条受规则开关控制）
- * @param raw 原文 @param subject 点名用 @param max 长度上限
- * @param checks 长度与控制字符这两条规则此刻开不开
- * @returns 合格带折好的正文；不合格带英文原因
- */
-function textProblem(raw: unknown, subject: string, max: number, checks: { length: boolean; chars: boolean }): { ok: true; text: string } | { ok: false; problem: string } {
-    const text = foldedText(raw);
-    if (!text) return { ok: false, problem: `${subject} is empty.` };
-    if (checks.length && textWidth(text) > max) return { ok: false, problem: `${subject} is over ${max} chars.` };
-    if (checks.chars && /[\u0000-\u001f]/.test(String(raw ?? ''))) return { ok: false, problem: `${subject} contains a control character` };
-    return { ok: true, text };
-}
-
-/** id 过闸：查非空（结构必须）与长度（可在设置页关掉）——id 不进图，怪字符进不去 */
-function idProblem(raw: unknown, rules: RuleSet): { ok: true; text: string } | { ok: false; problem: string } {
-    const text = String(raw ?? '').trim();
-    if (!text) return { ok: false, problem: 'a node id is empty.' };
-    if (rules('id-length') && text.length > ID_MAX_CHARS) return { ok: false, problem: `node id "${text.slice(0, 20)}…" is over ${ID_MAX_CHARS} chars.` };
-    return { ok: true, text };
-}
 
 const InputSchema = v.strictObject({
     kind: v.picklist(['flow']),
@@ -57,7 +32,6 @@ export type FlowSchema = v.InferOutput<typeof InputSchema>
 /**
  * 校验并消毒结构化入参：先确认 JSON 是个对象，再按编号逐条过闸，坏项跳过，剩下的照常出图
  * @param raw 工具参数原样（运行时才知道长什么样）
- * @param rules 规则开关（默认读设置页那份）
  * @returns 清洗后的 spec 与两份问题表
  */
 export function flowValidation(raw: unknown): ValidationOutcome<FlowSchema> {
@@ -86,28 +60,27 @@ export function flowValidation(raw: unknown): ValidationOutcome<FlowSchema> {
     type GivenKind = FlowchartKind | 'terminator';
     const given: { id: string; kind: GivenKind; text: string }[] = [];
     for (const item of rawNodes) {
-        /* 02 节点 id 非空、长度合规、不重复 */
-        const id = idProblem(item.id, rules);
-        if (!id.ok) { error.push({ info: id.problem, id: null }); continue; }
-        if (given.some(node => node.id === id.text)) {
-            error.push({ info: `duplicate node id "${id.text}".`, id: id.text });
-            continue;
+        /* 02 节点 id 非空、不重复 */
+        const id = item.id.trim();
+        if (!id) { error.push({ info: 'a node id is empty.', id: null }); continue; }
+        if (given.some(node => node.id === id)) {
+            error.push({ info: `duplicate node id "${id}".`, id });
         }
 
         /* 03 kind 只能是 start / process / decision / io（terminator 是旧源） */
         const kindRaw = String(item.kind ?? '');
         const kind = kindRaw === 'terminator' ? 'terminator' : KINDS.find(known => known === kindRaw);
         if (!kind) {
-            error.push({ info: `node "${id.text}" has an unknown kind "${kindRaw}"; expected ${KINDS.join(' / ')}.`, id: id.text });
+            error.push({ info: `node "${id}" has an unknown kind "${kindRaw}"; expected ${KINDS.join(' / ')}.`, id });
             continue;
         }
-        if (kind === 'start') { given.push({ id: id.text, kind, text: '' }); continue; }
+        if (kind === 'start') { given.push({ id, kind, text: '' }); continue; }
 
-        /* 04 框里文字：≤120 字符、不许控制字符；空文字照画 */
-        const text = textProblem(item.text, `text of node "${id.text}"`, TEXT_MAX_CHARS, { length: rules('text-length'), chars: rules('control-chars') });
-        if (!text.ok) error.push({ info: text.problem, id: id.text });
-        /* 空文字也照画（空框），不拿 id 顶替——手改区要能看见「这条没写文字」 */
-        given.push({ id: id.text, kind, text: text.ok ? text.text : foldedText(item.text) });
+        /* 04 空文字照画，便于手改区定位 */
+        const text = foldedText(item.text);
+        const problem = textProblem(text, `text of node "${id}"`);
+        if (problem) error.push({ info: problem, id });
+        given.push({ id, kind, text });
     }
 
     /* 05 连线：可为空；坏边跳过，两端都得在场，不许自环、不许重复 */
@@ -135,12 +108,11 @@ export function flowValidation(raw: unknown): ValidationOutcome<FlowSchema> {
             continue;
         }
 
-        /* 11 线上小字：≤40 字符、不许控制字符 */
         const label = foldedText(item.label);
         if (!label) { edges.push({ from, to }); continue; }
-        const checked = textProblem(item.label, `label of edge "${from}" -> "${to}"`, LABEL_MAX_CHARS, { length: rules('label-length'), chars: rules('control-chars') });
-        if (!checked.ok) error.push({ info: checked.problem, id: edgeKey(from, to) });
-        edges.push({ from, to, label: checked.ok ? checked.text : label });
+        const problem = captionProblem(label, `label of edge "${from}" -> "${to}"`);
+        if (problem) error.push({ info: problem, id: edgeKey(from, to) });
+        edges.push({ from, to, label });
     }
 
     /* 12 旧源兼容：terminator 无入边的是开始，有入边没出边的是旧终点；又进又出的说不清，
