@@ -2107,86 +2107,124 @@ body.source-resizing .viewer-rail { transition: none; }
 }
 .mcp-diagnose { margin-top: 10px; }
 
-/* 编辑器跳转：候选一家一行，点一下就选定这一家（选定的那行亮边） */
-.editor-list { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+/* 编辑器跳转：候选一家一行摆在设置卡里，选定那行挂粉底、左侧一枚竖条 */
+.editor-list { display: flex; flex-direction: column; border-top: 1px solid var(--line); }
 .editor-pick {
-    display: flex; align-items: center; gap: 12px; padding: 7px 12px; text-align: left;
-    border: 1.5px solid var(--line); border-radius: 8px; background: #fff; cursor: pointer;
+    position: relative; display: flex; align-items: center; gap: 12px; width: 100%;
+    padding: 11px 18px; text-align: left; border: none; background: transparent; cursor: pointer;
 }
-.editor-pick:hover:not(:disabled) { border-color: var(--pink); }
-.editor-pick.on { border-color: var(--pink); background: var(--pink-wash); }
+.editor-pick + .editor-pick { border-top: 1px solid var(--line); }
+.editor-pick:hover:not(:disabled):not(.on) { background: var(--bg); }
+.editor-pick:focus-visible { outline: 2px solid var(--pink-deep); outline-offset: -2px; }
+.editor-pick:disabled { opacity: .6; cursor: default; }
+.editor-pick.on { background: var(--pink-wash); }
+.editor-pick.on::before {
+    content: ''; position: absolute; left: 0; top: 50%; width: 3px; height: 16px;
+    transform: translateY(-50%); border-radius: 2px; background: var(--pink-deep);
+}
 .editor-pick-name { font-weight: 600; color: var(--ink); }
 /* 开没开那枚小字与后面的版本话一起靠右：auto 写在它身上，两段就成一块贴住右端 */
 .editor-pick .link { margin-left: auto; }
-.editor-pick-state { font-size: 12px; color: var(--ink-soft); }
+.editor-pick-state { font-size: 12.5px; color: var(--ink-soft); }
+/* 列表下面的提示行（结局、自带包缺扩展）与列表隔开一档，末尾留出卡片底边距 */
+.editor-list + .setting-hint { padding-top: 11px; }
 
 /* 侧栏条目灰着 = 文件夹已不在盘上 */
 .tab-missing { opacity: .45; }
 
-/* ---- 设置页（顶栏之下的整页，不再是模态框） ---- */
+/* ---- 设置页（顶栏之下的整页）：Windows 设置那种左栏导航 + 右栏内容 ---- */
 .shell-hidden { display: none; }
-.settings-page { flex: 1; min-height: 0; overflow-y: auto; }
-/* 一条居中栏：设置内容横向不铺满，两边留白，读起来是成品软件的「偏好设置」 */
-.settings-inner { max-width: 1080px; margin: 0 auto; padding: 28px 28px 56px; }
-.settings-head { display: flex; align-items: center; gap: 14px; margin-bottom: 30px; }
-.settings-head .btn { padding: 3px 12px; font-size: 13px; line-height: 1.6; }
-.settings-head h2 { margin: 0; font-size: 20px; font-weight: 600; }
-.settings-member { font-size: 13px; color: var(--ink-soft); }
-/* 分区不套圆角框：靠标题与一条细分割线划开，版面是「设置项」而不是一摞卡片 */
-.settings-page .folder {
-    max-width: none;
-    padding: 0;
-    margin: 0;
-    border: none;
-    border-radius: 0;
+.settings-page { flex: 1; min-height: 0; display: flex; overflow: hidden; }
+/* 左栏白底贴着应用自己的左栏语言，右栏退回奶油底，白卡片浮在上面 */
+.settings-nav {
+    flex: none; width: 236px; display: flex; flex-direction: column;
+    padding: 20px 12px 16px; overflow-y: auto;
+    background: var(--card); border-right: 1.5px solid var(--line);
 }
-.settings-page .folder + .folder { margin-top: 10px; padding-top: 10px; border-top: 1.5px solid var(--line); }
-.settings-page .folder-head { margin: 0 0 12px; font-size: 15px; font-weight: 600; }
+.settings-head { display: flex; align-items: center; gap: 10px; padding: 0 4px 14px;
+    margin-bottom: 10px; border-bottom: 1px solid var(--line); }
+.settings-head .btn { padding: 3px 12px; font-size: 13px; line-height: 1.6; }
+.settings-head h2 { margin: 0; font-size: 18px; font-weight: 600; }
+/* 左栏各项：选中项挂粉底、左侧一枚竖条——Windows 11 的选中指示 */
+.settings-nav-list { display: flex; flex-direction: column; gap: 2px; }
+.settings-nav-item {
+    position: relative; display: flex; align-items: center; gap: 10px; width: 100%;
+    padding: 9px 12px; border: none; border-radius: 8px; background: transparent;
+    font: 14px/1.4 inherit; color: var(--ink); text-align: left; cursor: pointer;
+}
+.settings-nav-item:hover:not(.settings-nav-on) { background: var(--bg); }
+.settings-nav-on { background: var(--pink-wash); font-weight: 600; }
+.settings-nav-on::before {
+    content: ''; position: absolute; left: 0; top: 50%; width: 3px; height: 16px;
+    transform: translateY(-50%); border-radius: 2px; background: var(--pink-deep);
+}
+.settings-nav-icon { flex: none; display: flex; color: var(--ink-soft); }
+.settings-nav-on .settings-nav-icon { color: var(--pink-deep); }
+
+/* 右栏自己滚；内容居中一条栏，行不拉太长 */
+.settings-content { flex: 1; min-width: 0; overflow-y: auto; }
+.settings-inner { max-width: 860px; margin: 0 auto; padding: 26px 32px 56px; }
+.settings-pane[hidden] { display: none; }
+.settings-pane-head { display: flex; align-items: center; gap: 12px; margin: 0 0 16px; }
+.settings-pane-head h2 { margin: 0; font-size: 22px; font-weight: 600; }
+.settings-pane-note { font-size: 13px; color: var(--ink-soft); }
+.settings-pane-head .btn { margin-left: auto; }
+
+/* 设置卡：白底细描边圆角，卡片间只留 4px 缝（Windows 11 的一摞设置卡） */
+.setting-card { background: var(--card); border: 1.5px solid var(--line); border-radius: 10px; }
+.setting-card + .setting-card { margin-top: 4px; }
+.setting-row { display: flex; align-items: center; gap: 16px; padding: 13px 18px; }
+.setting-row + .setting-row { border-top: 1px solid var(--line); }
+.setting-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.setting-row-label { font-size: 14px; color: var(--ink); }
+.setting-row-desc { font-size: 12.5px; color: var(--ink-soft); }
+.setting-row-value { font-family: var(--mono); font-size: 13px; color: var(--ink-soft); }
+.setting-hint { margin: 0; padding: 0 18px 13px; font-size: 12.5px; color: var(--ink-soft); }
+.setting-hint-inline { padding: 0; }
 .settings-note { font-size: 12.5px; color: var(--ink-soft); margin: 0 0 8px; }
 /* 跟在按钮右边的那句：竖排的 note 自带下边距，横排里要抹掉 */
 .settings-note-inline { margin: 0; }
-/* 样式入口分两组（UML / 其它）：一组一行，一张脸管一个图种（与资源管理器里 .xiao 的图标同一张），
-   点的是脸，名字在脸下面只作标注 */
-.style-kind-row + .style-kind-row { margin-top: 18px; }
-.style-kind-head { margin-bottom: 6px; }
-.style-kind-title { font-size: 13.5px; font-weight: 600; color: var(--ink-soft); }
+
+/* 样式入口分两组（UML / 其它）：一枚示意图标管一个图种，
+   点的是圆徽章，名字在徽章下面只作标注 */
+.style-card { padding: 16px 20px 18px; }
+.style-kind-row + .style-kind-row { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.style-kind-head { margin-bottom: 8px; }
+.style-kind-title { font-size: 13px; font-weight: 600; color: var(--ink-soft); }
 .style-faces { display: flex; flex-wrap: wrap; gap: 24px; margin-top: 2px; }
 .style-face-item { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+/* 圆徽章里一枚图种示意图标：线描走文字色，重点形状淡粉垫底 */
 .style-face {
-    width: 80px; height: 80px; padding: 0; border: none; border-radius: 50%;
-    background: transparent; line-height: 0; transition: transform .15s ease;
+    display: flex; align-items: center; justify-content: center;
+    width: 80px; height: 80px; padding: 0; border: 1.5px solid var(--line); border-radius: 50%;
+    background: var(--card); color: var(--ink); line-height: 0;
+    transition: transform .15s ease, border-color .15s ease;
 }
-.style-face:hover { transform: translateY(-3px) scale(1.04); }
+.style-face:hover { transform: translateY(-3px) scale(1.04); border-color: var(--pink); }
 .style-face:active { transform: scale(.97); }
 .style-face:focus-visible { outline: 2px solid var(--pink-deep); outline-offset: 3px; }
-.style-face img { width: 100%; height: 100%; display: block; }
+.style-face svg { display: block; }
 .style-face-name { font-size: 13px; color: var(--ink-soft); }
-.settings-foot { display: flex; align-items: center; gap: 10px; margin-top: 26px; padding-top: 24px; border-top: 1.5px solid var(--line); }
-.settings-version { margin: 18px 0 0; text-align: center; font-size: 12px; color: var(--ink-soft); }
 
-/* ---- 设置页：规则校验（整栏可展开，图种再各自展开） ---- */
-/* 折叠着的标题就是原来的 .folder-head，做成按钮只是为了带那枚三角 */
-.folder-toggle { display: flex; align-items: center; gap: 8px; width: 100%; padding: 0;
-    margin: 0 0 12px; background: transparent; border: none; font: inherit; font-size: 15px;
-    font-weight: 600; color: var(--ink); cursor: pointer; }
-.folder-toggle:hover { color: var(--pink-deep); }
-.folder-toggle .settings-note-inline { margin-left: auto; font-weight: 400; }
-/* 六行图种：细线分隔，展开前只占一行 */
-.rule-list { margin-top: 6px; border-top: 1px solid var(--line); }
-.rule-group-head { display: flex; align-items: center; gap: 8px; width: 100%; padding: 9px 4px;
-    background: transparent; border: none; font: 13.5px/1.4 inherit; color: var(--ink); cursor: pointer; }
+/* ---- 设置页：规则校验 / 提示词——一摞按图种分的可展开卡片 ---- */
+.rule-list { display: flex; flex-direction: column; gap: 4px; }
+.rule-group { background: var(--card); border: 1.5px solid var(--line); border-radius: 10px; }
+.rule-group-head { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 16px;
+    background: transparent; border: none; border-radius: 10px; font: 14px/1.4 inherit; color: var(--ink);
+    text-align: left; cursor: pointer; }
 .rule-group-head:hover { color: var(--pink-deep); }
+.rule-group-head:hover .rule-group-note { color: var(--ink-soft); }
 .rule-group-name { flex: 1; text-align: left; }
-.rule-group-body { padding: 2px 4px 12px 26px; }
+.rule-group-note { font-size: 12.5px; color: var(--ink-soft); }
+.rule-group-body { padding: 6px 16px 12px; border-top: 1px solid var(--line); }
 /* 只让勾选框连同后面那截文字可点，行尾空白不响应 */
-.rule-row { display: flex; align-items: flex-start; gap: 8px; padding: 4px 0; width: fit-content; max-width: 100%;
+.rule-row { display: flex; align-items: flex-start; gap: 8px; padding: 5px 0; width: fit-content; max-width: 100%;
     font-size: 13px; color: var(--ink); cursor: pointer; }
 .rule-row input[type="checkbox"] { flex: none; margin: 2px 0 0; accent-color: var(--pink-deep); cursor: pointer; }
 .rule-group-actions { margin-top: 8px; }
-.rule-foot { display: flex; justify-content: flex-end; padding-top: 12px; }
 
 /* ---- 设置页：提示词（三段长文本，等宽字体好对格式） ---- */
-.prompt-body { display: flex; flex-direction: column; gap: 6px; padding: 2px 4px 14px 26px; }
+.prompt-body { display: flex; flex-direction: column; gap: 6px; padding: 12px 16px 16px; border-top: 1px solid var(--line); }
 .prompt-label { font-size: 12.5px; color: var(--ink-soft); }
 .prompt-text { width: 100%; min-height: 150px; resize: vertical; box-sizing: border-box;
     border: 1.5px solid var(--line); border-radius: 6px; padding: 8px 10px;
@@ -2267,8 +2305,8 @@ body.source-resizing .viewer-rail { transition: none; }
 /* ---- 覆盖式滚动条的闪现（WebView2）：样式编辑相关容器整根禁掉 ----
    WebView2 的 Fluent 覆盖条在内容尺寸变化时会滑入滑出（改样式重换图正中此害），
    scrollbar-gutter 管不了它。滚轮照常滚，只是不再显示条。手改区特意保留（用户要看滚动条） */
-.settings-page, .style-panel, .style-canvas, .viewer-canvas { scrollbar-width: none; }
-.settings-page::-webkit-scrollbar, .style-panel::-webkit-scrollbar,
+.settings-nav, .settings-content, .style-panel, .style-canvas, .viewer-canvas { scrollbar-width: none; }
+.settings-nav::-webkit-scrollbar, .settings-content::-webkit-scrollbar, .style-panel::-webkit-scrollbar,
 .style-canvas::-webkit-scrollbar, .viewer-canvas::-webkit-scrollbar { width: 0; height: 0; display: none; }
 
 /* ---- 根滚动条整个禁掉：换图那一瞬高图会让根溢出一帧，原生滚动条闪现（非 DOM、观察器不可见）。

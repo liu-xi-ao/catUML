@@ -333,8 +333,8 @@ async function openRules(page: Page): Promise<void> {
     if (!(await page.locator('.settings-page').isVisible()))
         await page.getByTitle('设置：node 路径、规则与提示词').click();
     await page.locator('.settings-page').waitFor({ state: 'visible' });
-    if (await page.locator('.rule-list').count() === 0)
-        await page.locator('.folder-toggle', { hasText: '规则校验' }).click();
+    if (!(await page.locator('.rule-list').isVisible()))
+        await page.locator('.settings-nav-item', { hasText: '规则校验' }).click();
     await page.locator('.rule-list').waitFor({ state: 'visible' });
 }
 
