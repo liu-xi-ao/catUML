@@ -1,11 +1,11 @@
 {
   "version": "0.3.40",
   "notes": "- 流程图不再限制节点数和边数，设置页同步移除这两项开关。\n- 六种图的文字不再单独限制长度和禁用字符，标题和图中文字统一禁用 `,`、`.`、`，`、`。`、`、`，类图关系两端的多重性不受此限制。设置页不再提供相关开关。",
-  "pub_date": "2027-01-01T15:34:18.175Z",
+  "pub_date": "2027-01-01T15:34:18.176Z",
   "platforms": {
     "windows-x86_64": {
       "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSS1lsYVpVY3ViczNkRXVNbCtZNjNqWmc5cmcwcHJCV0tucUNMVmlOSW1nRFlTcFY3VnRFWWQrUXd6aHkrRkk2OUNsVWIwaGQ1TEQ2azBGdjFqNklFcEo5MCtiU0VpbkFNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4ODE3NTcyCWZpbGU6Y2F0VU1MXzAuMy40MF94NjQtc2V0dXAuZXhlCjJlVGdhbU5DK0U3RnlUdWQ3d3hVaGFaZG5BT1VtK3hpWGFFNlJDYmJjMkZHQ1lCZ0xkQUttdU80STdDUHZVZitUUWZaZ1Q5TUpibWFIWU41ekhpY0NBPT0K",
-      "url": "https://gitee.com/lxa-LXA/cat-uml/releases/download/v0.3.40/catUML_0.3.40_x64-setup.exe"
+      "url": "https://github.com/liu-xi-ao/catUML/releases/download/v0.3.40/catUML_0.3.40_x64-setup.exe"
     }
   }
 }
