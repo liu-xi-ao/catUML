@@ -9,9 +9,6 @@ export type FlowchartKind = 'start' | 'process' | 'decision' | 'io';
 /** 四态的白名单，同时是报错里那份「允许值」的次序 */
 const KINDS: FlowchartKind[] = ['start', 'process', 'decision', 'io'];
 
-/** 上限：超了就是把整张图当一段文字塞进来 */
-const MAX_NODES = 200, MAX_EDGES = 400;
-
 const InputSchema = v.strictObject({
     kind: v.picklist(['flow']),
     title: v.exactOptional(v.string()),
@@ -50,21 +47,17 @@ export function flowValidation(raw: unknown): ValidationOutcome<FlowSchema> {
 
     const error: ValidationIssue[] = [];
     const warnings: ValidationIssue[] = [];
-    const rawNodes = input.nodes ?? [];
-
-    /* 01 节点数上限 */
-    if (rules('max-nodes') && rawNodes.length > MAX_NODES)
-        error.push({ info: `too many nodes (max ${MAX_NODES}).`, id: null });
 
     /** 入参里认得的形状；terminator 是旧源兼容，随后按拓扑折成 start/final */
     type GivenKind = FlowchartKind | 'terminator';
     const given: { id: string; kind: GivenKind; text: string }[] = [];
-    for (const item of rawNodes) {
+    for (const item of input.nodes ?? []) {
         /* 02 节点 id 非空、不重复 */
         const id = item.id.trim();
         if (!id) { error.push({ info: 'a node id is empty.', id: null }); continue; }
         if (given.some(node => node.id === id)) {
             error.push({ info: `duplicate node id "${id}".`, id });
+            continue;
         }
 
         /* 03 kind 只能是 start / process / decision / io（terminator 是旧源） */
@@ -84,13 +77,9 @@ export function flowValidation(raw: unknown): ValidationOutcome<FlowSchema> {
     }
 
     /* 05 连线：可为空；坏边跳过，两端都得在场，不许自环、不许重复 */
-    const rawEdges = input.edges ?? [];
-    if (rules('max-edges') && rawEdges.length > MAX_EDGES)
-        error.push({ info: `too many edges (max ${MAX_EDGES}).`, id: null });
-
     const byId = new Map(given.map(node => [node.id, node]));
     const edges: NonNullable<FlowSchema['edges']> = [];
-    for (const item of rawEdges) {
+    for (const item of input.edges ?? []) {
         const from = String(item.from ?? '').trim(), to = String(item.to ?? '').trim();
 
         /* 08 两端都得是已声明节点 */

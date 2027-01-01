@@ -59,8 +59,6 @@ export const RULE_GROUPS: RuleGroup[] = [
     },
     {
         kind: 'flow', name: '流程图', rules: [
-            { id: 'max-nodes', label: '节点数上限（200）' },
-            { id: 'max-edges', label: '边数上限（400）' },
             { id: 'self-loop', label: '不许自环' },
             { id: 'duplicate-edge', label: '不许重复边' },
             { id: 'decision-degree', label: '判断框：至少两条出边' },

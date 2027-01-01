@@ -23,7 +23,7 @@ export const flowPrompt: PromptDefaults = {
         "branch labels go on the edges, e.g. '是' / '否'.\n",
     constraints:
         'You must follow the following constraints: ' +
-        '1. Exactly one start node; at most 200 nodes; at most 400 edges. ' +
+        '1. Exactly one start node. ' +
         '2. Node ids must be non-empty and unique; every edge refers to declared node ids. ' +
         '3. Every node except start carries non-empty text; edge labels are optional. ' +
         '4. No self-loops and no duplicate edges. ' +
