@@ -132,7 +132,7 @@ const ACTIVITY_BAD: BadCase[] = [
     { rule: '01', name: 'lanes 不是数组', input: flow({ lanes: 'l1' }), fragment: 'Expected Array but received' },
     { rule: '02', name: '泳道项不是对象', input: flow({ lanes: ['l1'] }), fragment: 'Expected Object but received' },
     { rule: '03', name: '泳道名是空白', input: flow({ lanes: [{ id: 'l1', name: '  ' }] }), fragment: 'a lane name is empty' },
-    { rule: '03', name: '泳道名带标点', input: flow({ lanes: [{ id: 'l1', name: '甲/乙组' }] }), fragment: 'must not contain punctuation' },
+    { rule: '03', name: '泳道名带中文逗号', input: flow({ lanes: [{ id: 'l1', name: '甲，乙组' }] }), fragment: 'contains a forbidden character' },
     {
         rule: '04', name: '泳道 id 重复',
         input: laned({
@@ -145,9 +145,7 @@ const ACTIVITY_BAD: BadCase[] = [
     { rule: '07', name: '节点 id 是空白', input: flow({ nodes: [{ id: '', kind: 'initial' }] }), fragment: 'a node id is empty' },
     { rule: '08', name: 'kind 写错', input: flow({ nodes: [{ id: 'start', kind: 'activity' }] }), fragment: 'Expected' },
     { rule: '09', name: 'action 没有文字', input: flow({ nodes: [{ id: 'start', kind: 'initial' }, { id: 'act', kind: 'action' }] }), fragment: 'node "act" needs a non-empty text' },
-    { rule: '10', name: '活动文字带斜杠', input: flow({ nodes: [{ id: 'start', kind: 'initial' }, { id: 'act', kind: 'action', text: '受理/订单' }] }), fragment: 'must not contain punctuation' },
-    { rule: '10', name: '中文活动文字夹空格', input: flow({ nodes: [{ id: 'start', kind: 'initial' }, { id: 'act', kind: 'action', text: '受理 订单' }] }), fragment: 'contains a space' },
-    { rule: '11', name: '活动文字超过 12 个字', input: flow({ nodes: [{ id: 'start', kind: 'initial' }, { id: 'act', kind: 'action', text: '校验订单状态并生成发货单据' }] }), fragment: 'keep action names to 12 Chinese characters' },
+    { rule: '10', name: '活动文字带中文逗号', input: flow({ nodes: [{ id: 'start', kind: 'initial' }, { id: 'act', kind: 'action', text: '受理，订单' }] }), fragment: 'contains a forbidden character' },
     { rule: '12', name: '起点硬带文字', input: flow({ nodes: [{ id: 'start', kind: 'initial', text: '开始' }, { id: 'act', kind: 'action', text: '受理订单' }] }), fragment: 'node "start" must not carry text' },
     { rule: '13', name: '没声明泳道却报门牌', input: flow({ nodes: [{ id: 'start', kind: 'initial' }, { id: 'act', kind: 'action', text: '受理订单', lane: '甲组' }] }), fragment: 'declares no lanes' },
     { rule: '13', name: '声明了泳道却漏写 lane', input: laned({ nodes: [{ id: 'start', kind: 'initial' }, { id: 'act', kind: 'action', text: '受理订单' }] }), fragment: 'has no lane' },
@@ -174,13 +172,7 @@ const ACTIVITY_BAD: BadCase[] = [
     { rule: '21', name: '重复边', input: flow({ edges: [{ from: 'start', to: 'act' }, { from: 'start', to: 'act' }] }), fragment: 'duplicate edge from "start" to "act"' },
     { rule: '22', name: '边 evidence 没写行号', input: flow({ edges: [{ from: 'start', to: 'act', evidence: 'src/order.ts' }] }), fragment: 'is malformed' },
     { rule: '23', name: '判断的一条出边没写 label', input: branch({ edges: [{ from: 'start', to: 'dec' }, { from: 'dec', to: 'yes' }, { from: 'dec', to: 'no', label: '退回' }] }), fragment: 'edge from decision "dec" needs a label' },
-    { rule: '24', name: '边 label 超过 40 字', input: flow({ edges: [{ from: 'start', to: 'act', label: 'x'.repeat(41) }] }), fragment: 'is over 40 chars' },
-    {
-        rule: '25', name: '判断分支 label 超过 8 个字',
-        input: branch({ edges: [{ from: 'start', to: 'dec' }, { from: 'dec', to: 'yes', label: '合规且库存很充足了' }, { from: 'dec', to: 'no', label: '退回' }] }),
-        fragment: 'keep branch labels to 8 Chinese characters',
-    },
-    { rule: '26', name: '边 label 带标点', input: flow({ edges: [{ from: 'start', to: 'act', label: '退回/修改' }] }), fragment: 'must not contain punctuation' },
+    { rule: '26', name: '边 label 带中文逗号', input: flow({ edges: [{ from: 'start', to: 'act', label: '退回，修改' }] }), fragment: 'contains a forbidden character' },
     {
         rule: '27', name: '起点被指回来',
         input: flow({
@@ -264,7 +256,8 @@ const ACTIVITY_BAD: BadCase[] = [
         }),
         fragment: 'a fork bar is either a split',
     },
-    /* 35 标题长度与字符规则已从当前校验器移除，原三条标题用例不再适用 */
+    /* 35 标题长度与字符规则已从当前校验器移除，原三条标题用例不再适用；
+       活动文字、泳道名与边 label 的长度和单独禁用字符规则也已移除，图中文字统一只禁 `, . ， 。 、` */
 ];
 
 for (const item of ACTIVITY_BAD) {

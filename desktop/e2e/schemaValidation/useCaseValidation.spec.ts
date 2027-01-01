@@ -48,10 +48,8 @@ const USE_CASE_BAD: BadCase[] = [
     { rule: '01', name: 'actors 不是数组', input: uc({ actors: '学生' }), fragment: 'Expected Array but received' },
     { rule: '02', name: 'useCases 是 null', input: uc({ useCases: null }), fragment: 'Expected Array but received' },
     { rule: '03', name: '一条用例都没有', input: uc({ useCases: [] }), fragment: 'at least one use case' },
-    { rule: '04', name: '标签是空白', input: uc({ actors: ['  '] }), fragment: 'a label is empty' },
-    { rule: '05', name: '标签 11 个汉字过宽', input: uc({ useCases: ['一二三四五六七八九十一'] }), fragment: 'is 33 letters wide' },
-    { rule: '05', name: '标签 31 个字母过宽', input: uc({ useCases: ['a'.repeat(31)] }), fragment: 'is 31 letters wide' },
-    { rule: '06', name: '标签含括号', input: uc({ useCases: ['查询(商品)'] }), fragment: 'contains one of' },
+    { rule: '04', name: '标签是空白', input: uc({ actors: ['  '] }), fragment: 'actors: label is empty' },
+    { rule: '05', name: '标签含中文逗号', input: uc({ useCases: ['查询，商品'] }), fragment: 'contains a forbidden character' },
     { rule: '07', name: '演员与用例重名', input: uc({ actors: ['查询商品'], useCases: ['查询商品'] }), fragment: 'duplicate label "查询商品"' },
     { rule: '08', name: 'relations 不是数组', input: uc({ relations: '学生-查询商品' }), fragment: 'Expected Array but received' },
     { rule: '09', name: '关系项不是对象', input: uc({ relations: ['学生'] }), fragment: 'Expected Object but received' },
@@ -74,7 +72,8 @@ const USE_CASE_BAD: BadCase[] = [
         }),
         fragment: 'repeats an inherited line',
     },
-    /* 18–19 标题长度与字符规则已从当前校验器移除，原两条标题用例不再适用 */
+    /* 18–19 标题长度与字符规则已从当前校验器移除，原两条标题用例不再适用；
+       标签宽度与单独的禁用字符规则也已移除，图中文字统一只禁 `, . ， 。 、` */
 ];
 
 for (const item of USE_CASE_BAD) {

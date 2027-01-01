@@ -1,11 +1,11 @@
 /*
  * 规则校验开关的 E2E：在设置页逐条关掉规则，再回「＋ 新图」贴同一段坏入参，
  * 看静态检查是不是按预期停止拦截；其中几例顺带贴别的图种的坏入参，
- * 验各图种的开关互不影响（用例图的开关不能顺手放过活动图）。
+ * 验各图种的开关互不影响（流程图的开关不能顺手放过活动图）。
  *
- * 每条用例只关自己那一行代码，收尾统一「全部恢复默认」。ER 图只有 3 条可关规则，
- * 用例图与类图各挑 6 条（类图另有「类和接口之间只能是实现关系」不在其中），顺序/流程图各挑 5 条，
- * 活动图 4 条（起点无入边、全图可达、泳道归属是固定规则，关不掉）。
+ * 每条用例只关自己那一行代码，收尾统一「全部恢复默认」。当前设置页只有四组可关规则：
+ * 类图 6 条、用例图 8 条、活动图 9 条、流程图 3 条；顺序图与 ER 图没有可关规则，
+ * 不摆上设置页。活动图的起点无入边、全图可达、泳道归属是固定规则，关不掉。
  */
 import { test } from '../fixtures.ts';
 import type { Page } from '../fixtures.ts';
@@ -34,17 +34,6 @@ function cls(overrides: Record<string, unknown> = {}): Record<string, unknown> {
         title: '商品模型',
         classes: [{ name: '商品', attributes: [{ visibility: 'public', name: '价格', type: 'number' }] }],
         relations: [],
-        ...overrides,
-    };
-}
-
-/** 最小合法顺序图 */
-function seq(overrides: Record<string, unknown> = {}): Record<string, unknown> {
-    return {
-        kind: 'sequence',
-        title: '下单流程',
-        participants: [{ id: 'A1', kind: 'actor', label: '学生' }, { id: 'P1', kind: 'boundary', label: '系统' }],
-        steps: [{ from: '学生', to: '系统', kind: 'sync', text: '查询商品' }],
         ...overrides,
     };
 }
@@ -96,42 +85,8 @@ function flow(overrides: Record<string, unknown> = {}): Record<string, unknown> 
     };
 }
 
-/** 最小合法 ER 图 */
-function er(overrides: Record<string, unknown> = {}): Record<string, unknown> {
-    return {
-        kind: 'er',
-        title: '订单模型',
-        entities: [{ id: 'E1', label: '学生', attributes: ['学号'] }, { id: 'E2', label: '课程', attributes: ['课程号'] }],
-        relations: [{ label: '选修', entities: ['E1', 'E2'], cardinality: 'N:M' }],
-        ...overrides,
-    };
-}
-
-/** 一条过宽的活动正文：13 个汉字，越 12 字的上限；带终点，只踩宽度这一条 */
-const WIDE_ACTION = {
-    nodes: [{ id: 'start', kind: 'initial' }, { id: 'act', kind: 'action', text: '校验订单状态并生成发货单据' }, { id: 'end', kind: 'final' }],
-    edges: [{ from: 'start', to: 'act' }, { from: 'act', to: 'end' }],
-};
-/** 一条带标点的活动正文；带终点，只踩字符这一条 */
-const PUNCT_ACTION = {
-    nodes: [{ id: 'start', kind: 'initial' }, { id: 'act', kind: 'action', text: '受理/订单' }, { id: 'end', kind: 'final' }],
-    edges: [{ from: 'start', to: 'act' }, { from: 'act', to: 'end' }],
-};
-/** 65 个字母：恰好越过参与者标签 64 字的上限 */
-const LONG_LABEL = 'a'.repeat(65);
-
 const TOGGLE_CASES: ToggleCase[] = [
-    /* ---------- 用例图：6 条 ---------- */
-    {
-        group: '用例图', rule: '标签宽度上限（10 汉字或 30 字母）', name: '用例标签 11 个汉字过宽',
-        bad: uc({ useCases: ['一二三四五六七八九十一'] }), fragment: 'is 33 letters wide', accepted: '用例图',
-        other: { bad: act(WIDE_ACTION), fragment: 'keep action names to 12 Chinese characters' },
-    },
-    {
-        group: '用例图', rule: '标签禁用字符', name: '用例标签带括号',
-        bad: uc({ useCases: ['查询(商品)'] }), fragment: 'contains one of', accepted: '用例图',
-        other: { bad: act(PUNCT_ACTION), fragment: 'must not contain punctuation' },
-    },
+    /* ---------- 用例图：2 条 ---------- */
     {
         group: '用例图', rule: '关系两端种类必须匹配', name: 'assoc 连了两个用例',
         bad: uc({ useCases: ['查询商品', '登录系统'], relations: [{ from: '查询商品', to: '登录系统', kind: 'assoc' }] }),
@@ -153,30 +108,7 @@ const TOGGLE_CASES: ToggleCase[] = [
         fragment: 'participate in only one of the two ends', accepted: '用例图',
     },
 
-    /* ---------- 类图：6 条 ---------- */
-    {
-        group: '类图', rule: '类名长度上限（10 汉字或 20 字母）', name: '类名 65 个字母过长',
-        bad: cls({ classes: [{ name: 'a'.repeat(65), attributes: [{ visibility: 'public', name: '价格', type: 'number' }] }] }),
-        fragment: 'keep it to 10 Chinese characters or 20 letters', accepted: '类图',
-        other: { bad: uc({ useCases: ['a'.repeat(31)] }), fragment: 'is 31 letters wide' },
-    },
-    {
-        group: '类图', rule: '类名禁用字符', name: '类名夹空格',
-        bad: cls({ classes: [{ name: '商品 管理', attributes: [{ visibility: 'public', name: '价格', type: 'number' }] }] }),
-        fragment: 'contains a forbidden character', accepted: '类图',
-        other: {
-            bad: seq({
-                participants: [{ id: 'A1', kind: 'actor', label: '学生' }, { id: 'P1', kind: 'boundary', label: '系统，甲' }],
-                steps: [{ from: '学生', to: '系统，甲', kind: 'sync', text: '查询商品' }],
-            }),
-            fragment: 'contains a forbidden character',
-        },
-    },
-    {
-        group: '类图', rule: '成员名、类型与参数长度上限（10 汉字或 20 字母）', name: '属性名 81 个字母过长',
-        bad: cls({ classes: [{ name: '商品', attributes: [{ visibility: 'public', name: 'a'.repeat(81), type: 'number' }] }] }),
-        fragment: 'keep it to 10 Chinese characters or 20 letters', accepted: '类图',
-    },
+    /* ---------- 类图：3 条 ---------- */
     {
         group: '类图', rule: '一对类只留一种关系', name: '同一对类正反各一条关系',
         bad: cls({
@@ -203,58 +135,7 @@ const TOGGLE_CASES: ToggleCase[] = [
         fragment: 'mark the generalizations', accepted: '类图',
     },
 
-    /* ---------- 顺序图：5 条 ---------- */
-    {
-        group: '顺序图', rule: '参与者标签长度上限（64 字）', name: '参与者标签 65 个字母过长',
-        bad: seq({
-            participants: [{ id: 'A1', kind: 'actor', label: '学生' }, { id: 'P1', kind: 'boundary', label: LONG_LABEL }],
-            steps: [{ from: '学生', to: LONG_LABEL, kind: 'sync', text: '查询商品' }],
-        }),
-        fragment: 'is over 64 chars', accepted: '顺序图',
-    },
-    {
-        group: '顺序图', rule: '参与者标签禁用字符', name: '参与者标签带中文逗号',
-        bad: seq({
-            participants: [{ id: 'A1', kind: 'actor', label: '学生' }, { id: 'P1', kind: 'boundary', label: '系统，甲' }],
-            steps: [{ from: '学生', to: '系统，甲', kind: 'sync', text: '查询商品' }],
-        }),
-        fragment: 'contains a forbidden character', accepted: '顺序图',
-    },
-    {
-        group: '顺序图', rule: '消息正文长度上限（120 字）', name: '消息正文 121 个字母过长',
-        bad: seq({ steps: [{ from: '学生', to: '系统', kind: 'sync', text: 'a'.repeat(121) }] }),
-        fragment: 'is over 120 chars', accepted: '顺序图',
-    },
-    {
-        group: '顺序图', rule: '消息正文禁用字符', name: '消息正文带中文逗号',
-        bad: seq({ steps: [{ from: '学生', to: '系统', kind: 'sync', text: '查询，商品' }] }),
-        fragment: 'contains a forbidden character', accepted: '顺序图',
-        other: { bad: act(PUNCT_ACTION), fragment: 'must not contain punctuation' },
-    },
-
-    /* ---------- 活动图：5 条 ---------- */
-    {
-        group: '活动图', rule: '活动文字宽度上限（12 汉字或 24 字母）', name: '活动文字 13 个汉字过宽',
-        bad: act(WIDE_ACTION), fragment: 'keep action names to 12 Chinese characters', accepted: '活动图',
-    },
-    {
-        group: '活动图', rule: '活动文字不许标点；中文不写空格', name: '活动文字带斜杠',
-        bad: act(PUNCT_ACTION), fragment: 'must not contain punctuation', accepted: '活动图',
-        other: { bad: uc({ useCases: ['查询(商品)'] }), fragment: 'contains one of' },
-    },
-    {
-        group: '活动图', rule: '泳道名不许标点；中文不写空格', name: '泳道名带斜杠',
-        bad: act({
-            lanes: [{ id: 'l1', name: '甲/乙组' }],
-            nodes: [
-                { id: 'start', kind: 'initial' },
-                { id: 'act', kind: 'action', text: '受理订单', lane: 'l1' },
-                { id: 'end', kind: 'final' },
-            ],
-            edges: [{ from: 'start', to: 'act' }, { from: 'act', to: 'end' }],
-        }),
-        fragment: 'must not contain punctuation', accepted: '活动图',
-    },
+    /* ---------- 活动图：1 条 ---------- */
     {
         group: '活动图', rule: '判断的每条出边必须带标签', name: '判断分支漏写标签',
         bad: branch({
@@ -268,35 +149,8 @@ const TOGGLE_CASES: ToggleCase[] = [
         }),
         fragment: 'edge from decision "dec" needs a label', accepted: '活动图',
     },
-    /* ---------- 流程图：5 条 ---------- */
-    {
-        group: '流程图', rule: '节点数上限（200）', name: '201 个节点',
-        bad: flow({ nodes: Array.from({ length: 201 }, (_, i) => ({ id: `n${i}`, kind: 'process', text: '步骤' })), edges: [] }),
-        fragment: 'too many nodes (max 200)', accepted: '流程图',
-    },
-    {
-        group: '流程图', rule: '节点 id 长度上限（40 字）', name: '节点 id 41 个字母过长',
-        bad: flow({
-            nodes: [
-                { id: 'start', kind: 'terminator', text: '开始' },
-                { id: 'a'.repeat(41), kind: 'process', text: '处理订单' },
-                { id: 'end', kind: 'terminator', text: '结束' },
-            ],
-            edges: [{ from: 'start', to: 'a'.repeat(41) }, { from: 'a'.repeat(41), to: 'end' }],
-        }),
-        fragment: 'is over 40 chars', accepted: '流程图',
-    },
-    {
-        group: '流程图', rule: '框内文字长度上限（120 字）', name: '框内文字 121 个字母过长',
-        bad: flow({
-            nodes: [
-                { id: 'start', kind: 'terminator', text: '开始' },
-                { id: 'proc', kind: 'process', text: 'a'.repeat(121) },
-                { id: 'end', kind: 'terminator', text: '结束' },
-            ],
-        }),
-        fragment: 'is over 120 chars', accepted: '流程图',
-    },
+
+    /* ---------- 流程图：2 条 ---------- */
     {
         group: '流程图', rule: '不许自环', name: '处理框自环',
         bad: flow({ edges: [{ from: 'start', to: 'proc' }, { from: 'proc', to: 'proc' }, { from: 'proc', to: 'end' }] }),
@@ -310,18 +164,8 @@ const TOGGLE_CASES: ToggleCase[] = [
         fragment: 'duplicate edge from "start" to "proc"', accepted: '流程图',
     },
 
-    /* ---------- ER 图：只有 3 条可关 ---------- */
-    {
-        group: 'ER 图', rule: '标签长度上限（80 字）', name: '实体标签 81 个字母过长',
-        bad: er({ entities: [{ id: 'E1', label: 'a'.repeat(81) }, { id: 'E2', label: '课程' }], relations: [] }),
-        fragment: 'is over 80 chars', accepted: 'ER 图',
-    },
-    {
-        group: 'ER 图', rule: '标签禁用字符', name: '实体标签带括号',
-        bad: er({ entities: [{ id: 'E1', label: '学生(甲)' }, { id: 'E2', label: '课程' }], relations: [] }),
-        fragment: 'contains one of', accepted: 'ER 图',
-    },
-    /* 标题规则已从当前校验器与设置页移除，原 ER / 用例 / 顺序图标题开关用例不再适用 */
+    /* 顺序图、ER 图已没有可关规则；六种图的文字长度与单独禁用字符开关，
+       以及流程图的节点数、节点 id 长度、框内文字长度开关都已从校验器和设置页移除，原用例不再适用 */
 ];
 
 /**
@@ -333,9 +177,9 @@ async function openRules(page: Page): Promise<void> {
     if (!(await page.locator('.settings-page').isVisible()))
         await page.getByTitle('设置：node 路径、规则与提示词').click();
     await page.locator('.settings-page').waitFor({ state: 'visible' });
-    if (!(await page.locator('.rule-list').isVisible()))
-        await page.locator('.settings-nav-item', { hasText: '规则校验' }).click();
-    await page.locator('.rule-list').waitFor({ state: 'visible' });
+    /* 左栏切到「规则校验」：提示词那栏也有 .rule-list，只看当前露出的那块 */
+    await page.locator('.settings-nav-item', { hasText: '规则校验' }).click();
+    await page.locator('.settings-pane:not([hidden]) .rule-list').waitFor({ state: 'visible' });
 }
 
 /**
@@ -345,14 +189,15 @@ async function openRules(page: Page): Promise<void> {
  */
 async function setRule(page: Page, group: string, rule: string, on: boolean): Promise<void> {
     await openRules(page);
-    await page.locator('.rule-list .rule-group-head', { hasText: group }).click();
-    await page.locator('.rule-list .rule-row', { hasText: rule }).locator('input[type="checkbox"]').setChecked(on);
+    const pane = page.locator('.settings-pane:not([hidden])');
+    await pane.locator('.rule-group-head', { hasText: group }).click();
+    await pane.locator('.rule-row', { hasText: rule }).locator('input[type="checkbox"]').setChecked(on);
     await page.locator('.settings-head').getByRole('button', { name: '‹ 返回' }).click();
     await page.locator('.settings-page').waitFor({ state: 'hidden' });
 }
 
 /**
- * 把六种图的规则全部恢复默认；本来就没关过就什么都不做
+ * 把设置页上的规则全部恢复默认；本来就没关过就什么都不做
  * @param page 应用页面
  * @returns 无；弹窗、设置页都收干净
  */
@@ -363,7 +208,7 @@ async function restoreAllRules(page: Page): Promise<void> {
     if (!stored || stored === '{}') return;
 
     await openRules(page);
-    await page.getByRole('button', { name: '全部恢复默认' }).click();
+    await page.locator('.settings-pane:not([hidden])').getByRole('button', { name: '全部恢复默认' }).click();
     await page.locator('.settings-head').getByRole('button', { name: '‹ 返回' }).click();
     await page.locator('.settings-page').waitFor({ state: 'hidden' });
 }

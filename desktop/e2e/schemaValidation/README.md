@@ -5,8 +5,8 @@
 
 ## 执行的操作
 
-- `activityValidation.spec.ts`：活动图 46 条——3 条常见画法，43 条刁钻边界。
-- `useCaseValidation.spec.ts`：用例图 24 条——3 条常见画法，20 条边界，1 条只提醒不拦。
+- `activityValidation.spec.ts`：活动图 38 条——4 条合法画法，34 条刁钻边界。
+- `useCaseValidation.spec.ts`：用例图 20 条——3 条常见画法，16 条边界，1 条只提醒不拦。
 
 ## 预期结果
 
